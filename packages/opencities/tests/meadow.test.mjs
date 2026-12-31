@@ -172,6 +172,9 @@ test("a trail that is mixed with wild grass in the painted ground still counts a
   // The same steps as pavedOn in shaders.ts, because no shader runs here.
   const { terrainFragment } = await import("../src/engine/shaders.ts");
   assert.match(terrainFragment, /#ifdef STRAW[^#]*pavedOn\(uWildColor, plain\.rgb\)/);
+  // The map's own colors show through the photo, so they blend at the edge of the grass as well, or it ends at a sharp line.
+  assert.match(terrainFragment, /textureLod\(uStraw, [^;]*, 2\.0\)/);
+  assert.match(terrainFragment, /c = mix\(c, uGroundColor \+ turf \* straw, turfy\);/);
   assert.ok(terrainFragment.indexOf("uniform vec3 uRoadColor") < terrainFragment.indexOf("float pavedOn(vec3 ground, vec3 plain)"), "the shader has its own pavedOn, after the colors");
   assert.ok(terrainFragment.includes("float pavedOn(vec3 ground, vec3 plain)"));
   const soft = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
