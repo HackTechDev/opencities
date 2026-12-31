@@ -487,11 +487,36 @@ test("today's batch leaves out a file that main changed and took back", () => re
   assert.equal(git(r.here, "diff", "--name-only", start, back), "");
   assert.match((await joinMain(r.here, [one], () => null)).out.get(1), /s changed on main too/);
 }));
-test("when one no longer fits the newest main, nothing lands", () => checked(async ({ main, onMain, said, go }) => {
-  const moved = onMain({ "places/us/two/buildings/w2.json": "[]" });
-  assert.equal(await go(), null);
-  assert.equal(main(), moved);
+test("one that no longer fits the newest main stays out, and the others land without it", () => checked(async ({ here, main, onMain, said, go }) => {
+  const moved = onMain({ "places/us/two/buildings/w2.json": "[]" }), asked = [], merged = await go({ why: (c) => { asked.push(c.number); return null; }, last: (cars) => { asked.push(cars.length); return null; } });
+  assert.deepEqual([[...merged.keys()], asked], [[1], [1, 1]]);
+  assert.deepEqual([main(), git(here, "rev-parse", `${main()}^1`)], [merged.get(1), moved]);
+  assert.equal(git(here, "log", "-1", "--format=%B", main()).trim().split("\n").at(-1), LATER, "nobody checked it without the other, so main does");
   assert.match(said.at(-1), /#2 stays out because it doesn't join/);
+}));
+test("nothing lands when none of them fits, or when one that fits has to wait", () => checked(async ({ main, onMain, said, go }) => {
+  onMain({ "places/us/two/buildings/w2.json": "[]" });
+  let now = main();
+  assert.equal(await go({ why: () => "it has the label hold" }), null);
+  assert.match(said.at(-1), /#1 has to wait/);
+  assert.equal(main(), now);
+  now = onMain({ "places/us/one/buildings/w1.json": "[]" });
+  assert.equal(await go(), null);
+  assert.match(said.at(-1), /#1 stays out because.*#2 stays out because/);
+  assert.equal(main(), now);
+}));
+test("one that shares a file with another that stays out stays out too", () => repo(async (r) => {
+  const { start, one, two } = twice(r), main = () => git(r.here, "ls-remote", r.far, "refs/heads/main").split("\t")[0], said = [];
+  // The first also changes a file of its own, and that one changes on main.
+  git(r.make, "checkout", "-q", "--detach", one.sha); writeFileSync(join(r.make, "own"), "1\n"); git(r.make, "add", "."); git(r.make, "commit", "-qm", "x");
+  one.sha = git(r.make, "rev-parse", "HEAD"); git(r.make, "push", "-qf", "origin", `${one.sha}:refs/pull/1/head`);
+  const cars = [one, two, r.pull(3, { d: "3\n" }, start)]; await fetchCars(r.here, cars);
+  const { train } = await joinCars(r.here, { base: start, cars, at });
+  r.onMain({ own: "2\n" });
+  const merged = await land(r.here, train, { go: true, why: () => null, stops: () => null, last: () => null, tell: (l) => said.push(l) });
+  assert.deepEqual([...merged.keys()], [3]);
+  assert.match(said.at(-1), /#1 stays out because it doesn't join.*#2 stays out because s changed there too/);
+  assert.equal(main(), merged.get(3));
 }));
 test("when main moves right before the push, everything is asked again, about the main that it goes onto", () => checked(async ({ here, base, main, onMain, go }) => {
   let asked = 0, moved;
@@ -520,14 +545,14 @@ test("a push that lost its answer still counts, and one that GitHub refuses is a
   assert.deepEqual([...(await go()).keys()], [1, 2]);
   assert.equal(main(), train.tip);
 }));
-test("when main moves to something inside the train, the push stops", () => checked(async ({ here, far, main, train, said, go }) => {
+test("when main moves to something inside the train, only the rest lands", () => checked(async ({ here, far, main, train, said, go }) => {
   const inside = git(here, "rev-parse", `${train.tip}^1`);
   let asked = 0;
   // Git alone would push here, because this version of main is already part of the train.
   const merged = await go({ why: () => { if (++asked === 1) git(here, "push", "-q", far, `${inside}:refs/heads/main`); return null; } });
-  assert.equal(merged, null);
-  assert.equal(main(), inside);
-  assert.match(said.at(-1), /main moved, and #1 stays out/);
+  assert.deepEqual([[...merged.keys()], main()], [[2], merged.get(2)]);
+  assert.equal(git(here, "rev-parse", `${main()}^1`), inside);
+  assert.match(said.at(-1), /#1 stays out because it changes nothing/);
 }));
 test("no answer about main is never a pass", () => {
   let n = 9;

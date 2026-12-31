@@ -130,39 +130,57 @@ async function compose(cwd) {
   give({ train: JSON.stringify(train), cars: nameOf(train.cars), text: await textBetween(cwd, train.base, train.tip) });
 }
 
+/** The cars of a checked train that still fit on a newer `main`, joined to it, and why each of the others stays out. `first` is what each changed when it was checked.
+ *  Every file has to be the same as then. Main can hold it unchanged and still give git another starting point, so the results are compared too. That also leaves out one that shares a file with another that stays out. */
+async function fitting(cwd, train, main, first) {
+  const out = new Map();
+  for (let stays = train.cars; ; ) {
+    const joined = stays.length ? await joinCars(cwd, { ...train, cars: stays, base: main, moved: true }) : null;
+    for (const [n, why] of joined?.out ?? []) out.set(n, why);
+    if (!joined?.out.size) for (const [n, now] of joined?.changed ?? []) {
+      const files = [...first.get(n), ...now], twice = await alsoChanged(cwd, train.base, main, files) ?? await alsoChanged(cwd, train.tip, joined.train.tip, files);
+      if (twice) out.set(n, `${twice} changed there too`);
+    }
+    const left = stays.filter((c) => !out.has(c.number));
+    if (left.length === stays.length) return { joined, stays, out };
+    stays = left;
+  }
+}
+
 /** Puts a checked train on main, or only says that it would. Every rule is asked again right before each push. One that no longer holds stops all of it, because what is left was never checked without it.
  *  When main moved, the same versions join the newest main and land if they still fit (Andy, December 28, 2026). That exact mix is checked on main afterwards, not before, and no train lands while those checks fail.
- *  But when the same file changed on main too, nobody has checked those two edits together, so the next train checks it.
+ *  One that no longer joins, or whose file changed on main too, stays out, and the others land without it, because one merge by hand would otherwise throw away the work of a whole train.
+ *  Nobody has checked those two edits together, so the next train does. Any other reason to wait still stops all of it.
  *  `why` asks about one car, with what joining it changes on main and "Who can merge" as it is on the main that the push goes onto, and `before`, the train up to that car, so a car that a person read waits once an earlier one changed its files.
  *  It also gets `rules`, what people chose for each kind, which every try asks anew and once for all cars.
- *  Gives the merge of each number, or null when nothing went in. */
+ *  Gives the merge of each number that landed, or null when nothing went in. */
 export async function land(cwd, train, { go = false, why = (c, changed, main, before, alone, rules) => still(c, changed, (n, files) => forTrain(n, () => mergers(main, cwd), files, { main: before, cwd, rules }), alone), warm = async (_) => {}, stops = mainStops, last = stands, tell = say } = {}) {
   const first = await confirm(cwd, train);
-  const list = train.cars.map((c) => `#${c.number}`).join(", "), later = (reason) => { tell(`Nothing landed: ${reason}. The next train tries again.`); return null; };
+  const later = (reason) => { tell(`Nothing landed: ${reason}. The next train tries again.`); return null; };
   // The files are read first, so that the questions right before the push take a moment.
   await Promise.all(train.cars.map((c) => warm(c)));
-  let base = null, tip = null;
+  let base = null, tip = null, cars = train.cars;
   for (let left = 4; ; left--) {
     const main = await newest(cwd);
     // A push can work even when its answer gets lost.
     if (tip && (await run("git", ["merge-base", "--is-ancestor", tip, main], { cwd })).ok) break;
     if (main === base) throw new Error("The push didn't work, and main didn't move.");
     if (!left) return later("main kept moving during the push");
-    const joined = main === train.base ? { train, out: new Map(), changed: first } : await joinCars(cwd, { ...train, base: main, moved: true });
-    if (joined.out.size) return later(`main moved, and ${[...joined.out].map(([n, r]) => `#${n} stays out because ${r}`).join(", ")}`);
-    // Every file has to be the same as when it was checked. Main can hold it unchanged and still give git another starting point, so the results are compared too.
-    const files = [...first.values(), ...joined.changed.values()].flat(), twice = main !== train.base && (await alsoChanged(cwd, train.base, main, files) ?? await alsoChanged(cwd, train.tip, joined.train.tip, files));
-    if (twice) return later(`main moved, and ${twice} changed there too`);
+    const { joined, stays, out } = main === train.base ? { joined: { train, changed: first }, stays: train.cars, out: new Map() } : await fitting(cwd, train, main, first);
+    const missed = [...out].map(([n, r]) => `#${n} stays out because ${r}`).join(", ");
+    if (!stays.length) return later(`main moved, and ${missed}`);
+    cars = stays;
+    const list = cars.map((c) => `#${c.number}`).join(", ");
     // What may land while main fails is asked afresh in every try, on this very main.
-    const grant = {}, halt = await stops(cwd, train.cars, { moved: main !== train.base || joined.train.tip !== train.tip, base: main, grant });
+    const grant = {}, halt = await stops(cwd, cars, { moved: main !== train.base || joined.train.tip !== train.tip, base: main, grant });
     if (halt) return later(halt);
     const steps = [main, ...(await git(cwd, "rev-list", "--first-parent", "--reverse", `${main}..${joined.train.tip}`)).split("\n")];
     const rules = rulesOnce(() => mergers(main, cwd), ask);
-    const reasons = (await Promise.all(train.cars.map(async (c, i) => [c.number, await why(c, joined.changed.get(c.number), main, steps[i], train.cars.length === 1, rules)]))).filter(([, r]) => r);
+    const reasons = (await Promise.all(cars.map(async (c, i) => [c.number, await why(c, joined.changed.get(c.number), main, steps[i], train.cars.length === 1, rules)]))).filter(([, r]) => r);
     if (reasons.length) return later(reasons.map(([n, r]) => `#${n} has to wait because ${r}`).join(", "));
-    const gone = await last(train.cars, { grant: grant.number ? grant : null, base: main });
+    const gone = await last(cars, { grant: grant.number ? grant : null, base: main });
     if (gone) return later(gone);
-    const mix = main === train.base ? "exactly as it was checked" : `on ${main.slice(0, 12)}, because main moved. The checks on main will say whether that mix works`;
+    const mix = main === train.base ? "exactly as it was checked" : `on ${main.slice(0, 12)}, because main moved. The checks on main will say whether that mix works${missed && `. ${missed}, and the next train checks it`}`;
     if (!go) { tell(`This train would land now as ${joined.train.tip.slice(0, 12)}: ${list}, ${mix}. Trains only report for now, so nothing was pushed.`); return null; }
     base = main; tip = joined.train.tip;
     const r = await push(cwd, main, tip);
@@ -170,17 +188,18 @@ export async function land(cwd, train, { go = false, why = (c, changed, main, be
     console.log(`The push didn't work: ${r.out.split("\n")[0]}`);
   }
   const merges = (await git(cwd, "rev-list", "--first-parent", "--reverse", `${base}..${tip}`)).split("\n");
-  return new Map(train.cars.map((c, i) => [c.number, merges[i]]));
+  return new Map(cars.map((c, i) => [c.number, merges[i]]));
 }
 
 async function finish(cwd, go) {
   const train = readTrain(process.env.TRAIN), rules = rulesOnce(() => mergers("HEAD", cwd), ask), merged = await land(cwd, train, { go, warm: (c) => readOne(c.number, (n) => readPull(n, { quick: true, rules, cwd })) });
   if (!merged) return;
-  say(`A train landed ${train.cars.map((c) => `#${c.number}`).join(", ")} on main with one push.`);
+  const landed = train.cars.filter((c) => merged.has(c.number));
+  say(`A train landed ${landed.map((c) => `#${c.number}`).join(", ")} on main with one push.`);
   const note = `${TRAIN} ${HERE}`.trim();
   // A label comes first, because it is what counts how many were taken back. What fails here, `auto-merge.mjs --thanks` does later.
-  for (const { number } of train.cars) await label(number);
-  for (const { number, sha } of train.cars) {
+  for (const { number } of landed) await label(number);
+  for (const { number, sha } of landed) {
     const login = (await ask(`pullRequest(number: ${number}) { author { login } }`)).pullRequest.author?.login;
     if (login && login !== OWNER) await thankFor(number, login, merged.get(number), sha, note);
     else console.log(`#${number} ${await thank({ number: String(number), user: login ?? "", own: note, me: "github-actions", cwd })}`);

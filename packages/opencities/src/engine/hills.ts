@@ -154,6 +154,8 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
     material,
     /** What the flat land under the shore needs to know where the beaches are, if there are any. */
     beaches: hasSand(paint) ? { uPaint: map, uHalf: material.uniforms.uHalf, uSandColor: material.uniforms.uSandColor } : null,
+    /** The picture of the land, parks and streets, for what lies on the ground beside them. */
+    paint: { uPaint: map, uHalf: material.uniforms.uHalf },
     follow: patches?.follow,
     /** Each makes one piece of the ground. Empty when the ground was made at once. */
     pieces: (pieces ?? []).map((bounds) => () => {
