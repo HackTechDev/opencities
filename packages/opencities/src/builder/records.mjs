@@ -27,6 +27,9 @@ export const treeSurveyIn = (center) => cityAt(center)?.survey;
 /** Whether mountains stand inside this city, so it needs finer ground and the country around it. */
 export const hasMountains = (center) => Boolean(cityAt(center)?.mountains);
 
+/** The mountains behind a city whose own map has none, as `backdropFor` in `backdrop.mjs` takes them. */
+export const backdropIn = (center) => cityAt(center)?.backdrop;
+
 /** Whether this city's summits are raised to the heights on the map, as a park's are. */
 export const raisesPeaks = (center) => Boolean(cityAt(center)?.peaks);
 
@@ -123,11 +126,12 @@ export const pavesWalks = (center) => Boolean(cityAt(center)?.paved);
 
 /** Tells which ways are no streets for cars there, because `street.json` paves them. It only tells, and the ways stay in the map, so the houses on the two sides of such a street stay apart.
  * They also stay among the roads, marked with `asWalked`, so a bridge over one is worked out as before.
+ * `paved` may also be a list of map ids: walks that the map doesn't call paved with stones, but that would be asphalt inside a square it paves or through the arches of a model.
  * One that the roads raise as a bridge is still a street, also where only a contributed bridge says so. `known` are those bridges, and `p` is the map's projection. */
 export function pavedWalkIn(center, known = [], p) {
   if (!pavesWalks(center)) return () => false;
-  const bridged = overBridge(known, p);
-  return (way) => leavesStreets(way.tags) && !bridged(way);
+  const bridged = overBridge(known, p), { paved } = cityAt(center), inside = new Set(Array.isArray(paved) ? paved : []);
+  return (way) => (leavesStreets(way.tags) || inside.has(way.id)) && !bridged(way);
 }
 
 /** The same footbridges for `heightsAlong`, as if each were a model with a measured road. `low` is the map's zero above the sea. */
@@ -316,3 +320,4 @@ export async function addRecords(buildings, center, box, country, say, drawn = [
 
 /** Whether trees that stand in a lane move to the curb, for a city whose trees are the tops of crowns that a laser scan found. */
 export const curbsTreesIn = (center) => Boolean(cityAt(center)?.trees?.curb);
+
