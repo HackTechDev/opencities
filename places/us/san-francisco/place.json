@@ -67,7 +67,7 @@
     "named": 1550
   },
   "wildGrass": {
-    "parks": ["r8346137"],
+    "parks": ["r8346137", "w894478070", "w894478071", "w225182880"],
     "rain": [112,111,80,41,18,5,0,2,3,24,66,121],
     "high": 0.5,
     "source": "https://www.extremeweatherwatch.com/cities/san-francisco/average-rainfall-by-month",
