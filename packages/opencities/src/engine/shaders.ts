@@ -712,9 +712,9 @@ const sand = /* glsl */ `
   vec3 sandy(vec3 color, vec3 real) { return color * clamp(0.62 + 0.6 * dot(real, vec3(0.3, 0.5, 0.2)), 0.7, 1.04); }
 `;
 
-/** Wild grass in the color that its rain gives it, with the light and dark of the photo: bushes, rocks and paths in it. */
+/** Wild grass in the color that its rain gives it, with the light and dark of the photo: bushes, rocks and paths in it. Where the photo is bright, golden grass is thin and bleached. In the tropics it stays green. */
 export const strawy = /* glsl */ `
-  vec3 strawy(vec3 color, vec3 real) { return color * clamp(0.5 + 1.1 * dot(real, vec3(0.3, 0.5, 0.2)), 0.55, 1.15); }
+  vec3 strawy(vec3 color, vec3 real) { float light = dot(real, vec3(0.3, 0.5, 0.2)); return mix(color, vec3(dot(color, vec3(0.3, 0.59, 0.11))), 0.65 * smoothstep(0.42, 0.62, light) * smoothstep(0.02, 0.08, color.r - color.g)) * clamp(0.5 + 1.1 * light, 0.55, 1.15); }
 `;
 
 /** Rain on the ground as seen from farther off: everything a little darker, and streets most, with the sky on them when they are seen from low down. A steep one sheds the water, so it shines less. */

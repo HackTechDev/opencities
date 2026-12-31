@@ -133,6 +133,8 @@ test("the climate chooses the grass: thin in a dry summer, broad and higher in t
   assert.deepEqual(wildIn({ rain: wet, warm: hot }, 1.3), { kind: "tropic", high: 1.4, hills: true });
   assert.deepEqual(wildIn({ rain: Array(12).fill(30), warm: hot }, 21.3), { kind: "tropic", high: 0.6, hills: true });
   assert.equal(wildIn({ rain: Array(12).fill(60), warm: mild }, 51.5).hills, false);
+  // Petra is a desert, where satellites take scrub for grass. Honolulu is dry, but grass covers its hills.
+  assert.equal(wildIn({ rain: [22, 20, 16, 6, 2, 0, 0, 0, 0, 4, 9, 17], warm: [8, 9, 13, 18, 22, 25, 27, 27, 25, 20, 14, 9] }, 30.3).hills, false);
   const climate = async () => ({ rain: wet, warm: hot }), up = ([x]) => x * 0.1, found = [{ type: "way", id: 9, tags: { natural: "grassland" }, geometry: square(0, 0, 100) }];
   const all = await wildFrom(found, { ...place, wildGrass: await wildOf(place, climate) }, { up, cover: () => 30 });
   assert.ok(all.length > 1 && all.every(([, kind, , high]) => kind === "tropic" && high === 1.4));
