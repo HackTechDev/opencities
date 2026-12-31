@@ -42,7 +42,7 @@ cd ../opencities-land && git status --short                   # must print nothi
    gh api "repos/william-wei-zhu/opencities/contents/docs/reviewing.md?ref=main" -H "Accept: application/vnd.github.raw"
    ```
 
-3. Check three things there: the person is in the table, the table lets them merge this kind, and it isn't their own, unless the table allows that. For a train, a row that starts with "Cities and parks" clears only pull requests that change nothing but places, with the build script and drawing scripts of a place that they change.
+3. Check three things there: the person is in the table, the table lets them merge this kind, and it isn't their own, unless the table allows that. For a train, a row that starts with "Cities and parks" clears only pull requests that change nothing but places, with the build script, its data and the drawing scripts of a place that they change.
 4. Check that it isn't assigned to somebody else. Assign it to this person if nobody has it.
 
 The commands below find the main repository by its address, also when `origin` is a fork. If they say that git doesn't know it, add it as they say.
