@@ -366,6 +366,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     // The sharper picture of the middle also has sidewalks, as wide as those that someone sees on foot.
     const WALK = "#b9b1a2", close = look.close ? { half: look.close, walk: WALK, paint: [...paint.slice(0, -2), { geometry: roadGeometry(data.roads, true, data.walks), color: WALK, over: true }, ...paint.slice(-2)] } : undefined;
     hills = buildHills(data.hills, paint, { ...sun, ...extra.uniforms, uTime: time, uRoadColor: { value: new THREE.Color(look.road) }, uGroundColor: { value: new THREE.Color(look.ground) } }, Boolean(data.beyond), Boolean(look.country), extras.stream, look.rock, close, detail.small);
+    for (const piece of hills.pieces) { await pause(); piece(); }
     scene.add(hills.mesh);
     // From low down, a rim of the flat land shows between the hills and the water. On a beach it is sand too.
     if (shore && hills.beaches) { shore.defines.SHORE = 1; Object.assign(shore.uniforms, hills.beaches); }

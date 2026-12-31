@@ -123,6 +123,14 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
   return target;
 }
 
+/** More finer squares than this, and the ground is made in pieces. Warsaw has 4,187. */
+const MANY_FINE = 5000;
+/** Eight by eight pieces of a height grid, which share the corners along their sides, so no gap opens between them. */
+const piecesOf = (across: number) => {
+  const wide = Math.ceil((across - 1) / 8), from = Array.from({ length: 8 }, (_, i) => i * wide).filter((i) => i < across - 1);
+  return from.flatMap((z0) => from.map((x0) => ({ x0, z0, x1: Math.min(across - 1, x0 + wide), z1: Math.min(across - 1, z0 + wide) })));
+};
+
 /** The hills, wearing the map's own colors until the photos arrive. `paint` holds the flat layers in the order they are painted. */
 export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, THREE.IUniform>, cliffs = false, country = false, stream = false, rock?: string, close?: { /** Meters from the center. */ half: number; paint: Paint; walk: string }, small = false) {
   const { half, across } = hills, grid = terrainGrid(hills, heightsOf(hills), hills.fine && finerFor(hills));
@@ -131,8 +139,10 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
   if (hills.tunnels) portals(material, hills.tunnels);
   const below = hills.pits?.length ? pitsOf(hills, hills.pits, material) : null;
   const patches = stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : null;
-  const mesh = patches?.mesh ?? new THREE.Mesh(grid.exact({ x0: 0, z0: 0, x1: across - 1, z1: across - 1 }), material);
-  if (!patches) {
+  // A map with thousands of finer squares, such as one of tall cliffs, would freeze a phone if its ground were made at once. The city makes these pieces one by one.
+  const pieces = !patches && (hills.fine?.squares.length ?? 0) > MANY_FINE ? piecesOf(across) : null;
+  const mesh = patches?.mesh ?? (pieces ? new THREE.Group() : new THREE.Mesh(grid.exact({ x0: 0, z0: 0, x1: across - 1, z1: across - 1 }), material));
+  if (!patches && !pieces) {
     mesh.renderOrder = 5;
     mesh.frustumCulled = false;
   }
@@ -145,6 +155,13 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
     /** What the flat land under the shore needs to know where the beaches are, if there are any. */
     beaches: hasSand(paint) ? { uPaint: map, uHalf: material.uniforms.uHalf, uSandColor: material.uniforms.uSandColor } : null,
     follow: patches?.follow,
+    /** Each makes one piece of the ground. Empty when the ground was made at once. */
+    pieces: (pieces ?? []).map((bounds) => () => {
+      if (closed) return;
+      const piece = new THREE.Mesh(grid.exact(bounds, true), material);
+      piece.renderOrder = 5;
+      mesh.add(piece);
+    }),
     status: () => patches?.status() ?? null,
     /** Paints the land, parks and streets into one picture, once. Where nothing is painted, the sea shows. */
     draw(renderer: THREE.WebGLRenderer, small: boolean) {

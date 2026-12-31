@@ -45,3 +45,23 @@ test("a bank inside finer squares doesn't darken the flat water one square away"
   assert.equal(light(true), 1);
   assert.ok(light(false) < 0.5, "ordinary squares do lean, 10 m apart");
 });
+
+test("ground with very many finer squares is made in pieces that fit together", t => {
+  // Hilly ground, 81 by 81 corners, whose squares are cut into 2 by 2, with bumps of 4 m that only the finer ones have. A piece is 10 squares wide. Its last row and column stay ordinary, so finer ground lies just across its edge and lights the corners there: 5,184 finer squares.
+  const across = 81, half = 800, cells = across - 1, up = (x, z) => Math.round(300 * Math.sin(x / 70) * Math.cos(z / 90)) + (x % 20 || z % 20 ? 40 : 0), change = list => list.map((v, k) => v - (k ? list[k - 1] : 0));
+  const corners = Array.from({ length: across ** 2 }, (_, k) => up((k % across) * 20, Math.floor(k / across) * 20)), squares = Array.from({ length: cells ** 2 }, (_, k) => Math.floor(k / cells) * across + (k % cells)).filter(k => (k % across) % 10 < 9 && Math.floor(k / across) % 10 < 9);
+  const inner = squares.flatMap(k => [[0, 0], [10, 0], [0, 10], [10, 10]].map(([a, b]) => up((k % across) * 20 + a, Math.floor(k / across) * 20 + b)));
+  const many = { half, across, low: 0, steps: change(corners), fine: { across: 2, squares: change(squares), steps: change(inner) } };
+  const made = grid => { const got = buildHills(grid, [], {}); t.after(() => { got.dispose(); got.material.dispose(); }); return got; };
+  const parts = made(many), few = made({ ...many, fine: { across: 2, squares: change(squares.slice(0, 4000)), steps: change(inner.slice(0, 16000)) } });
+  assert.equal(few.pieces.length, 0, "a place with fewer is made at once, as before");
+  assert.ok(parts.pieces.length > 1); assert.equal(parts.mesh.children.length, 0, "nothing is made before its turn");
+  for (const piece of parts.pieces) piece();
+  // The same corners in the same light as the whole ground.
+  const light = new Map(), whole = terrainGrid(many, Float32Array.from(corners, v => v / 10), finerOf(many, Float32Array.from(corners, v => v / 10))).exact({ x0: 0, z0: 0, x1: across - 1, z1: across - 1 });
+  const read = (geometry, each) => { const p = geometry.getAttribute("position"), n = geometry.getAttribute("normal"); for (let i = 0; i < p.count; i++) each(`${p.getX(i).toFixed(2)},${p.getZ(i).toFixed(2)}`, [p.getY(i), n.getX(i), n.getY(i), n.getZ(i)]); };
+  read(whole, (k, v) => light.set(k, v));
+  let area = 0; const seen = new Set();
+  parts.mesh.traverse(m => { if (!m.geometry) return; area += (m.geometry.index ?? m.geometry.getAttribute("position")).count; read(m.geometry, (k, v) => { seen.add(k); const w = light.get(k); assert.ok(w && v.every((x, i) => Math.abs(x - w[i]) < 0.02), `${k}: ${v} and ${w}`); }); });
+  assert.equal(seen.size, light.size); assert.equal(area, (whole.index ?? whole.getAttribute("position")).count);
+});
