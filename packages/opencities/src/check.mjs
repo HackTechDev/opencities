@@ -1,5 +1,6 @@
 // Checks every place, building and business before a pull request. The same checks run on GitHub.
 import { SORTS } from "./engine/rail-kinds.mjs";
+import { askedIn, checkMascots } from "./builder/mascots.mjs";
 import { checkWoods } from "./builder/woods.mjs";
 import { trianglesOf } from "./engine/heavy.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -107,7 +108,7 @@ export function checkBuilding(b, file, { center, outlines }) {
   if (file !== `${b.id}.json`) say(`the file must be named ${b.id}.json`);
   if (!text(b.name, 120)) say("needs a \"name\"");
   if (!text(b.by, 60)) say("needs \"by\", your GitHub username");
-  for (const k of Object.keys(b)) if (!["id", "name", "by", "facts", "sections", "shapeSources", "notes"].includes(k)) say(`"${k}" isn't a field we use`);
+  for (const k of Object.keys(b)) if (!["id", "name", "by", "facts", "sections", "shapeSources", "notes", "mascot"].includes(k)) say(`"${k}" isn't a field we use`);
   for (const [k, f] of Object.entries(b.facts ?? {})) {
     if (!FACTS.includes(k)) say(`"${k}" isn't a fact we keep. Use ${FACTS.join(", ")}`);
     if (typeof f?.value !== "number" && !text(f?.value, 200)) say(`${k} needs a "value"`);
@@ -194,7 +195,7 @@ export function checkBridge(b, file) {
   return bad;
 }
 
-const MODEL = ["id", "name", "building", "by", "at", "source", "license", "partly", "hollow", "land", "near", "terrainFit", "afloat", "replaces", "houses", "fences", "open", "road", "notes", "corners", "faces"];
+const MODEL = ["id", "name", "building", "by", "at", "source", "license", "partly", "hollow", "land", "near", "terrainFit", "afloat", "replaces", "houses", "fences", "open", "road", "notes", "corners", "faces", "mascot"];
 const OPEN = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "CC-BY-4.0", "ODbL-1.0"], KINDS = ["plain", "windows", "glass", "stone", "bands", "lit", "flood"];
 /** The height of a map's lowest ground above its zero. A measured map counts from the sea, so an inland city's is far above it. */
 export function lowestOf(hills) {
@@ -1060,6 +1061,7 @@ export function checkPlace(folder) {
   for (const m of checkLandmarks(place.landmarks, known)) say("place.json", m);
   for (const m of checkBuried(shapes, place.center, scene.hills)) say("place.json", m);
   const names = existsSync(join(folder, "facts.json")) ? read("facts.json") : {};
+  for (const [file, m] of checkMascots(askedIn(folder, place), place, names)) say(file, m);
   if (place.ownHouses !== undefined) for (const m of checkOwnHouses(place.ownHouses)) say("place.json", m);
   if (place.private !== undefined) {
     const from = (f, k) => { try { return read(f)[k]; } catch { return undefined; } };
