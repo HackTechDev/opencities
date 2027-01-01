@@ -190,11 +190,6 @@
       "kind": "wolf",
       "source": "https://www.banfflakelouise.com/banff-national-park/wildlife",
       "checked": "2026-12-31"
-    },
-    {
-      "kind": "ground-squirrel",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=7786966&geoDistance=51.185,-115.545,9km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2026-12-31"
     }
   ]
 }

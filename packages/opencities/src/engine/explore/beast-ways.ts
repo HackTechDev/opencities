@@ -3,8 +3,8 @@
  * The numbers are typical ones for its kind, not counts from one park. Nobody hunts anybody here: hunters only wander, rest and keep away from the others.
  */
 export type Way = {
-  /** `herd` grazes together with one on the lookout, `pack` travels in a line, `family` stays close, `troop` sits and forages, `colony` has burrows, `shore` rests beside the water, and `alone` keeps to itself. */
-  way: "herd" | "pack" | "family" | "troop" | "colony" | "shore" | "alone";
+  /** `herd` grazes together with one on the lookout, `pack` travels in a line, `family` stays close, `troop` sits and forages, `shore` rests beside the water, and `alone` keeps to itself. */
+  way: "herd" | "pack" | "family" | "troop" | "shore" | "alone";
   /** The fewest and the most in a group. */ many: [number, number];
   /** Meters at which it goes away from somebody who walks. Animals of a park know people, so this is less than elsewhere. */ shy: number;
   /** Meters per second. */ walk: number; run: number;
@@ -22,7 +22,6 @@ const SORTS: Record<Way["way"], Omit<Way, "many">> = {
   pack: { way: "pack", shy: 45, walk: 1.7, run: 10, out: "both", apart: 3, males: 0.5, young: 0, rests: "lie", hunter: true, likes: "woods" },
   family: { way: "family", shy: 14, walk: 1.2, run: 5, out: "both", apart: 5, males: 0.15, young: 0.35, rests: "stand", grazes: true, calm: true },
   troop: { way: "troop", shy: 9, walk: 0.9, run: 6, out: "day", apart: 2.4, males: 0.3, young: 0.3, rests: "sit", grazes: true, likes: "woods" },
-  colony: { way: "colony", shy: 13, walk: 0.6, run: 3.2, out: "day", apart: 3.5, males: 0.5, young: 0.25, rests: "lie", grazes: true, likes: "open" },
   shore: { way: "shore", shy: 7, walk: 0.35, run: 1.4, out: "both", apart: 1.8, males: 0.5, young: 0.15, rests: "stand" },
   alone: { way: "alone", shy: 25, walk: 0.9, run: 9, out: "both", apart: 4, males: 0.5, young: 0, rests: "lie" },
 };
@@ -34,7 +33,7 @@ const bear = (more: Partial<Way> = {}) => as("alone", 1, 1, { hunter: true, calm
 const few = (from: number, to: number, more: Partial<Way> = {}) => as("alone", from, to, { grazes: true, young: 0.15, ...more });
 
 export const WAYS: Record<string, Way> = {
-  "elk": as("herd", 8, 16, { likes: "open" }), "red-deer": as("herd", 7, 15), "mule-deer": as("herd", 3, 7, { shy: 19 }), "sika-deer": as("herd", 4, 9, { shy: 19 }), "chital": as("herd", 12, 24, { likes: "open" }), "reindeer": as("herd", 12, 24, { males: 0.5, likes: "open" }),
+  "elk": as("herd", 8, 16, { likes: "open" }), "red-deer": as("herd", 7, 15), "mule-deer": as("herd", 3, 7, { shy: 19 }), "sika-deer": as("herd", 4, 9, { shy: 19 }), "chital": as("herd", 12, 24, { likes: "open" }), "fallow-deer": as("herd", 5, 12, { shy: 20 }), "dorcas-gazelle": as("herd", 3, 7, { shy: 28, run: 14, likes: "open", apart: 6, males: 0.4 }), "reindeer": as("herd", 12, 24, { males: 0.5, likes: "open" }),
   "roe-deer": few(1, 3), "sambar": few(1, 3, { likes: "woods" }), "muntjac": few(1, 1, { likes: "woods", run: 7 }), "musk-deer": few(1, 1, { likes: "woods", run: 8 }), "moose": few(1, 2, { calm: true, shy: 24, walk: 1.2 }),
   "swamp-deer": as("herd", 8, 18, { males: 0.3, likes: "open" }), "huemul": few(2, 4, { calm: true, shy: 16, run: 8, likes: "slopes", apart: 6 }), "guanaco": as("herd", 6, 12, { shy: 20, run: 14, out: "day", likes: "open", males: 0.1, young: 0.25 }),
   "bighorn": as("herd", 6, 12, { likes: "slopes", shy: 24, run: 9 }), "chamois": as("herd", 7, 15, { likes: "slopes" }), "ibex": as("herd", 6, 14, { likes: "slopes", shy: 18, run: 8 }), "nubian-ibex": as("herd", 5, 10, { likes: "slopes", shy: 24, run: 8 }), "tahr": as("herd", 7, 16, { likes: "slopes", run: 8 }),
@@ -46,12 +45,10 @@ export const WAYS: Record<string, Way> = {
   "grizzly": bear({ likes: "open" }), "black-bear": bear({ shy: 28 }), "asian-black-bear": bear({ out: "night" }), "sloth-bear": bear(), "sun-bear": bear({ shy: 26 }),
   "tiger": cat({ calm: true }), "snow-leopard": cat({ likes: "slopes" }), "lynx": cat(), "bobcat": cat({ shy: 38 }), "mountain-lion": cat({ likes: "slopes" }),
   "wolf": as("pack", 4, 8), "dhole": as("pack", 6, 12, { out: "day" }), "coyote": as("alone", 1, 2, { hunter: true, shy: 32, walk: 1.4, run: 11 }), "hyena": as("alone", 1, 2, { hunter: true, shy: 40, walk: 1.3, out: "night" }),
-  "red-fox": as("alone", 1, 1, { shy: 24, walk: 1.2 }), "raccoon-dog": as("alone", 2, 2, { shy: 18, run: 5, walk: 0.7, apart: 2, out: "night", likes: "woods" }), "wolverine": as("alone", 1, 1, { shy: 40, walk: 1.2, run: 8 }), "civet": as("alone", 1, 1, { shy: 18, run: 6, walk: 0.7, out: "night", likes: "woods" }), "badger": as("alone", 2, 4, { shy: 16, run: 5, walk: 0.7, apart: 3, out: "night", likes: "woods", grazes: true }), "otter": as("shore", 1, 2, { shy: 18, walk: 0.8, run: 4, rests: "lie" }),
+  "red-fox": as("alone", 1, 1, { shy: 24, walk: 1.2 }), "wolverine": as("alone", 1, 1, { shy: 40, walk: 1.2, run: 8 }),
   "culpeo": as("alone", 1, 1, { shy: 20, walk: 1.2 }), "rhea": as("herd", 5, 14, { shy: 24, walk: 1, run: 14, out: "day", likes: "open", males: 0.5, apart: 4, rests: "stand" }),
   "macaque": as("troop", 10, 20), "long-tailed-macaque": as("troop", 10, 20, { shy: 6 }), "stump-tailed-macaque": as("troop", 9, 18), "langur": as("troop", 8, 16, { shy: 12, run: 8 }), "dusky-langur": as("troop", 6, 14, { shy: 12, run: 7 }),
-  "red-panda": as("alone", 1, 1, { shy: 14, walk: 0.5, run: 3, likes: "woods" }), "red-squirrel": as("alone", 1, 2, { shy: 9, walk: 0.7, run: 4, out: "day", likes: "woods", apart: 6, rests: "sit", grazes: true }), "mountain-hare": as("alone", 1, 3, { shy: 12, walk: 0.7, run: 12, rests: "sit", grazes: true, apart: 8, likes: "open" }),
-  "marmot": as("colony", 5, 10), "ground-squirrel": as("colony", 6, 12, { shy: 7, run: 3.6 }), "hyrax": as("colony", 8, 16, { likes: "slopes", apart: 2 }),
-  "fur-seal": as("shore", 6, 14, { apart: 2.6 }), "tawaki": as("shore", 2, 5, { shy: 9 }), "little-penguin": as("shore", 3, 8, { apart: 1, shy: 8 }), "takahe": as("alone", 2, 3, { shy: 7, walk: 0.6, run: 3.5, out: "day", apart: 2, young: 0.25, rests: "stand", grazes: true, likes: "open" }), "kea": as("alone", 2, 6, { shy: 3, walk: 0.6, run: 3, out: "day", apart: 2, rests: "stand", grazes: true, likes: "slopes" }),
+  "fur-seal": as("shore", 6, 14, { apart: 2.6 }), "tawaki": as("shore", 2, 5, { shy: 9 }), "takahe": as("alone", 2, 3, { shy: 7, walk: 0.6, run: 3.5, out: "day", apart: 2, young: 0.25, rests: "stand", grazes: true, likes: "open" }),
   "water-monitor": as("shore", 1, 2, { shy: 12, walk: 0.5, run: 4, out: "day", apart: 6, rests: "lie" }),
 };
 /** The most animals on a map at one time, and on a phone. */

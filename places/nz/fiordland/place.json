@@ -185,19 +185,19 @@
       "checked": "2026-12-31"
     },
     {
-      "kind": "little-penguin",
-      "source": "https://milford-sound.co.nz/about/milford-sound-wildlife",
-      "checked": "2026-12-31"
-    },
-    {
       "kind": "takahe",
       "source": "https://milford-sound.co.nz/about/milford-sound-wildlife",
       "checked": "2026-12-31"
     },
     {
-      "kind": "kea",
-      "source": "https://milford-sound.co.nz/about/milford-sound-wildlife",
-      "checked": "2026-12-31"
+      "kind": "red-deer",
+      "source": "https://www.doc.govt.nz/parks-and-recreation/things-to-do/hunting/where-to-hunt/fiordland/fiordland-hunting/what-to-hunt",
+      "checked": "2027-01-01"
+    },
+    {
+      "kind": "chamois",
+      "source": "https://www.doc.govt.nz/parks-and-recreation/things-to-do/hunting/where-to-hunt/fiordland/fiordland-hunting/what-to-hunt",
+      "checked": "2027-01-01"
     }
   ]
 }

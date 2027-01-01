@@ -257,9 +257,9 @@
       "checked": "2026-12-31"
     },
     {
-      "kind": "badger",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=2433875&geoDistance=51.15,-3.65,18km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2026-12-31"
+      "kind": "fallow-deer",
+      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=5220136&geoDistance=51.15,-3.65,18km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
+      "checked": "2027-01-01"
     }
   ]
 }

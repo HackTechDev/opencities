@@ -90,11 +90,6 @@
   ],
   "animals": [
     {
-      "kind": "red-panda",
-      "source": "https://en.wikipedia.org/wiki/Rara_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
       "kind": "musk-deer",
       "source": "https://en.wikipedia.org/wiki/Rara_National_Park",
       "checked": "2027-01-01"

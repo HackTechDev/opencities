@@ -16,11 +16,9 @@ export function spotsOf(world: Pick<World, "ground" | "fits" | "bridge">, roads:
   const slope = (x: number, z: number, long = 2) => { const r = long / 2; return [(world.ground(x + r, z) - world.ground(x - r, z)) / long, (world.ground(x, z + r) - world.ground(x, z - r)) / long] as const; };
   return {
     wet, slope,
-    /** Whether an animal that needs `room` meters around it can be here. */
-    free(x: number, z: number, room: number, steep: number) {
+    /** Whether an animal that needs `room` meters around it can be here, with dry ground for `side` meters, so it doesn't step into the water beside it either. */
+    free(x: number, z: number, room: number, steep: number, side = Math.max(0.6, room)) {
       if (Math.abs(x) > reach - 30 || Math.abs(z) > reach - 30 || roads.edge(x, z) < VERGE + room || !things.clear(x, z, room * 1.3 - 0.9)) return false;
-      // Dry all around, so it doesn't step into the water beside it either.
-      const side = Math.max(0.6, room);
       if (wet(x, z) || wet(x + side, z) || wet(x - side, z) || wet(x, z + side) || wet(x, z - side)) return false;
       const y = world.ground(x, z);
       return Math.hypot(...slope(x, z)) < steep && world.bridge(x, y + 30, z) <= y - 3 && world.fits(x, y, z, room, 1);
@@ -38,13 +36,13 @@ export function spotsOf(world: Pick<World, "ground" | "fits" | "bridge">, roads:
       const trees = Math.min(8, things.treesNear(x, z, 26).length) / 8;
       return likes === "woods" ? 0.4 + trees : 1.4 - trees;
     },
-    /** Follows a line until the water begins, and gives the last dry spot. */
-    bank(x: number, z: number, dx: number, dz: number, far: number) {
+    /** Follows a line until the water begins or ends, and gives the dry spot `keep` meters from it. */
+    bank(x: number, z: number, dx: number, dz: number, far: number, keep = 3) {
       const from = wet(x, z);
       for (let d = 4; d <= far; d += 4) if (wet(x + dx * d, z + dz * d) !== from) {
         let a = d - 4, b = d;
         for (let k = 0; k < 4; k++) { const m = (a + b) / 2; if (wet(x + dx * m, z + dz * m) === from) a = m; else b = m; }
-        const dry = from ? b + 3 : a - 3;
+        const dry = from ? b + keep : a - keep;
         return { x: x + dx * dry, z: z + dz * dry };
       }
       return null;

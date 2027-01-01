@@ -468,6 +468,8 @@ The wild animals of national parks are our own shapes, drawn from a skeleton in 
 - **They load like the simulated people.** Each file is compressed already, which took 40% off, because a server may send a `.bin` as it is. Nothing is asked for until somebody roams with "Wildlife" on, turning it off frees everything, and only what is in view is drawn.
 - **A foot that stands must not slide.** `stride` in `beast-gait.ts` takes the length of a step from the length of the leg, so speed and steps always fit.
 - **Look where people start.** Animals that are only somewhere on the map are never found. The first group stands 25 to 50 m from the start, to the side, where no ridge hides it.
+- **Don't send everybody to the water.** Animals do gather there, but if all of them come, the meadows are empty and it looks staged. At most one group in four (`TURNS` in `beasts.ts`), each at its own spot, looks like a real day.
+- **Test with many random numbers.** The animals choose by chance, and one lucky run hid a pony that put a foot in the lake. `SEED=11` before the test command changes the chances. Try about forty after a change to how they move.
 - **Towns inside a park need their own rule.** In Banff a grizzly first slept beside a hotel. Bears, wolves and cats now keep 42 m from houses, and the others 20 m.
 - **Fur is duller than its color.** Under our warm sun a brown from a photo came out orange, so the shader takes some color out.
 - **Make the files again after every change to the scripts:** `node site/scripts/art/beasts.mjs`, about half a minute for all of them. Once only some were made again, and the others grazed with their mouths in the air. A test now finds that.
