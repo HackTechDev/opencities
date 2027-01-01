@@ -135,35 +135,11 @@
     "rise": -0.05
   },
   "landmarks": [
-    {
-      "id": "w339279068",
-      "name": "Warkworth Town Hall",
-      "wikidata": "Q79308682",
-      "names": {}
-    },
-    {
-      "id": "w339274250",
-      "name": "Warkworth Museum",
-      "wikidata": "Q115762209",
-      "names": {}
-    },
-    {
-      "id": "w339279002",
-      "name": "Christ Church",
-      "wikidata": "Q131560634",
-      "names": {}
-    },
-    {
-      "id": "w339274413",
-      "name": "Court House",
-      "names": {}
-    },
-    {
-      "id": "w339273970",
-      "name": "Manager's House",
-      "wikidata": "Q79302349",
-      "names": {}
-    }
+    {"id":"w339279068","name":"Warkworth Town Hall","wikidata":"Q79308682","names":{}},
+    {"id":"w339274250","name":"Warkworth Museum","wikidata":"Q115762209","names":{}},
+    {"id":"w339279002","name":"Christ Church","wikidata":"Q131560634","names":{}},
+    {"id":"w339274413","name":"Court House","names":{}},
+    {"id":"w339273970","name":"Manager's House","wikidata":"Q79302349","names":{}}
   ],
   "relief": 92,
   "built": "2027-01-01",
