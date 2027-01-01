@@ -89,6 +89,13 @@ for (const [id, kinds] of [["us/grand-canyon"], ["np/chitwan-national-park"], ["
     let drawn = 0; scene.traverse((o) => { if (o.isInstancedMesh && o.visible) drawn += o.count; }); assert.ok(drawn > 0);
   });
 }
+test("the first group stands close by, where no ridge hides it", async () => {
+  for (let k = 0; k < 6; k++) {
+    const { run, me } = await here(["elk"]); let first; for (let i = 0; i < 40 && !first; i++) first = run(0.5)[0];
+    const b = first.all[0], eye = me.y + 1.7; assert.ok(gap(first, me) < 110, `${gap(first, me)} m away`);
+    for (let t = 0.1; t < 0.95; t += 0.08) assert.ok(ground(me.x + (b.x - me.x) * t, me.z + (b.z - me.z) * t) < eye + (b.y + 1 - eye) * t, "behind a ridge");
+  }
+});
 test("a phone gets fewer", async () => { const { run } = await here(["elk", "chital", "reindeer", "chamois", "gaur"], { small: true }); run(60, (on) => assert.ok(on.reduce((s, h) => s + h.all.length, 0) <= FEW)); });
 test("a herd runs from somebody who walks up to it, looks back and eats again", async () => {
   const { run, me } = await here(["elk"]), h = run(20)[0], b = h.all[0];

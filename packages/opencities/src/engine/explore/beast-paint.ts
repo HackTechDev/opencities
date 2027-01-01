@@ -30,6 +30,8 @@ const FRAGMENT = /* glsl */ `
       k = mix(k, uInk, m * on * uMarks.z * (1.0 - smoothstep(60.0, 160.0, vDist)));
     }
     vec3 c = k * (uShade * (0.68 + 0.16 * n.y) + uBeam * 0.45 * max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75));
+    // Warm sunlight on brown fur comes out orange. Real fur is duller, because its hairs shade each other.
+    c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.78);
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
   }`;
 

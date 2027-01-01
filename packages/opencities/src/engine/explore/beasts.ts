@@ -88,20 +88,22 @@ export function beastsOf(scene: THREE.Scene, world: Pick<World, "ground" | "fits
     return null;
   };
 
+  /** Whether no ridge hides the feet of an animal there from somebody who stands here. */
+  const inSight = (at: Flat & { y: number }, x: number, z: number) => { const eye = at.y + 1.7, foot = world.ground(x, z) + 0.2; for (let t = 0.1; t < 0.95; t += 0.08) if (world.ground(at.x + (x - at.x) * t, at.z + (z - at.z) * t) > eye + (foot - eye) * t) return false; return true; };
   /** Puts a group somewhere new. At first it may be in view, and later only where nobody sees it come. */
   const arrive = (h: Herd, at: Flat & { y: number }, camera: THREE.Camera, first: boolean) => {
     const { way } = h, { seen } = drawn.get(h.kind)!, left = most - alive();
     if (left < way.many[0]) return false;
-    // The first group is close by and in front, so nobody has to search for the animals. It stands beside the avatar, which would hide it, and just far enough to stay calm.
+    // The first group is close by and in front, so nobody has to search for the animals. It stands beside the avatar, which would hide it, and just far enough to stay calm. Where that is a lake or a cliff, it looks farther to the side and away.
     const greet = first && !met && !way.hunter, e = camera.matrixWorld.elements, facing = Math.atan2(-e[10], -e[8]);
     let best: Flat | null = null, top = 0;
     for (let k = 0; k < 5; k++) {
-      const a = greet ? facing + (Math.random() < 0.5 ? -1 : 1) * between(0.18, 0.5) : Math.random() * TAU, r = greet ? way.shy * 1.15 + between(0, 12 + tick * 0.08) : between(way.hunter ? 90 : 50, seen * 0.95), ahead = Math.cos(a - facing) > 0.45;
+      const a = greet ? facing + (Math.random() < 0.5 ? -1 : 1) * between(0.18, 0.5 + tick * 0.003) : Math.random() * TAU, r = greet ? way.shy * 1.15 + between(0, 12 + tick * 0.08) : between(way.hunter ? 90 : 50, seen * 0.95), ahead = Math.cos(a - facing) > 0.45;
       if (!first && ahead && r < seen * 0.75) continue;
       let x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r;
       if (way.way === "shore") { const b = Math.random() * TAU, bank = spots.bank(x, z, Math.cos(b), Math.sin(b), 160); if (!bank) continue; const wet = spots.wet(x, z) ? -1 : 1; ({ x, z } = bank); h.from = { x: Math.cos(b) * wet, z: Math.sin(b) * wet }; if (!first && Math.hypot(x - at.x, z - at.z) < 45) continue; }
       if (!spots.free(x, z, room(h) + 1, steep(way)) || !alone(h, x, z, waits > herds.length * 8 ? CLOSE + 15 : APART)) continue;
-      if (!spots.quiet(x, z, shuns(way))) continue;
+      if (!spots.quiet(x, z, shuns(way)) || (greet && tick < 600 && !inSight(at, x, z))) continue;
       const good = spots.suits(x, z, way.likes) * between(0.8, 1.2) * (greet && Math.abs(world.ground(x, z) - at.y) > r * 0.35 ? 0.3 : 1);
       if (good > top) { top = good; best = { x, z }; }
     }
@@ -273,7 +275,7 @@ export function beastsOf(scene: THREE.Scene, world: Pick<World, "ground" | "fits
     for (const d of drawn.values()) { d.near.done(); d.far.done(); }
     shadows.done();
   };
-  const clear = () => { for (const h of herds) h.on = false; met = false; if (shadows.mesh.visible) { shadows.mesh.visible = false; for (const d of drawn.values()) d.near.mesh.visible = d.far.mesh.visible = false; } };
+  const clear = () => { for (const h of herds) h.on = false; met = false; tick = 0; if (shadows.mesh.visible) { shadows.mesh.visible = false; for (const d of drawn.values()) d.near.mesh.visible = d.far.mesh.visible = false; } };
 
   return {
     herds, clear,
@@ -286,7 +288,7 @@ export function beastsOf(scene: THREE.Scene, world: Pick<World, "ground" | "fits
       tick++;
       // One new group at a time. Those that come at the start may stand in view.
       if (tick % 3 === 0) {
-        const i = waits++ % herds.length, h = herds[i];
+        const i = !met && tick < 900 && tick % 2 ? 0 : waits++ % herds.length, h = herds[i];
         // Every kind gets its chance before the first one comes twice.
         if (!h.on && drawn.has(h.kind) && (i < known.length || waits > herds.length * 14)) arrive(h, at, camera, tick < 900);
         else if (h.on && (far(h, at) > drawn.get(h.kind)!.seen * 1.3 || (h.all.length < 2 && h.way.many[0] > 2))) h.on = false;
