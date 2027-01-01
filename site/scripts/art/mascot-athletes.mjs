@@ -1,18 +1,13 @@
 // Two guide animals that do sports: a turtle that is too fast for its shell, and a pig that is strong until lunch. Made like those in mascot-shapes.mjs.
 import * as THREE from "three";
 import { clay, cut, egg, rod } from "./mascot-clay.mjs";
-import { dark, eye, joint, mesh, shine, smooth } from "./mascot-parts.mjs";
+import { dark, eye, joint, mesh, seam, sharp, shine, smooth } from "./mascot-parts.mjs";
 
 const plain = (color, roughness = 0.8, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...more }), both = [1, -1];
 /** A little cloud of steam or dust. */
 const puff = (r, color = "#fbfaf6") => { const g = new THREE.Group(), white = plain(color, 1); for (const [x, y, z, k] of [[0, 0, 0, 1], [0.85, 0.2, 0, 0.66], [-0.85, 0.05, 0.1, 0.7], [0.25, 0.6, -0.1, 0.62]]) { const o = mesh(new THREE.SphereGeometry(r * k, 14, 10), white); o.position.set(x * r, y * r, z * r); g.add(o); } return g; };
-/** Keeps the pattern of a shape sharp, also where the shape itself is plain. */
-const sharp = (m, paint = 0.14) => { m.userData.paint = paint; return m; };
 /** A mouth that smiles, and one that gasps. */
 const smileOf = (r, thick, wide = Math.PI * 0.8) => new THREE.Mesh(new THREE.TorusGeometry(r, thick, 6, 18, wide).rotateZ(-Math.PI / 2 - wide / 2), dark);
-
-/** A round seam along some spots. */
-const seam = (spots, r, color, roughness = 0.6) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spots), spots.length * 2, r, 6), plain(color, roughness));
 
 /** An egg-shaped room, as how far a spot is outside of it. */
 const room = (c, r) => { const e = egg(c, r, "#000"); return e.far; };
@@ -34,8 +29,9 @@ export function turtle() {
   const goggles = joint(head, 0, 0.085, 0), rim = plain("#33363f", 0.35), lens = plain("#86d9f2", 0.05);
   for (const s of both) { const o = joint(goggles, s * 0.048, 0.006, 0.112, new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0085, 10, 26), rim), mesh(new THREE.SphereGeometry(0.035, 20, 14).scale(1, 1, 0.42), lens)), spark = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 6).scale(1.3, 0.8, 0.5), shine); spark.position.set(-0.012, 0.013, 0.0125); o.add(spark); o.rotation.y = s * 0.3; }
   const strap = new THREE.Mesh(new THREE.TorusGeometry(1, 0.075, 6, 36, Math.PI * 2 - 1.3).rotateZ(Math.PI / 2 + 0.65).rotateX(Math.PI / 2).scale(0.133, 0.16, 0.128), rim), nose = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 8).scale(1.1, 0.6, 0.7), rim); nose.position.set(0, 0.008, 0.124); goggles.add(strap, nose);
-  const limb = (to, foot) => mesh(clay([rod([0, 0, 0], to, 0.03, 0.025, green), egg(foot[0], foot[1], green, { melt: 0.02 })], 0.0078));
-  const arms = both.map((s) => joint(body, s * 0.08, 0.155, 0.01, limb([0, -0.085, 0], [[0, -0.098, 0.004], [0.027, 0.024, 0.029]]))), legs = both.map((s) => joint(body, s * 0.05, 0.03, 0, limb([0, -0.075, 0], [[0, -0.092, 0.016], [0.034, 0.02, 0.046]])));
+  const limb = (to, foot, ...more) => mesh(clay([...more, rod([0, 0, 0], to, 0.03, 0.025, green), egg(foot[0], foot[1], green, { melt: 0.02 })], 0.0078));
+  // A round shoulder fills the hole in the shell.
+  const arms = both.map((s) => joint(body, s * 0.08, 0.155, 0.012, limb([0, -0.085, 0], [[0, -0.098, 0.004], [0.027, 0.024, 0.029]], egg([-s * 0.008, 0, 0], [0.037, 0.038, 0.038], green)))), legs = both.map((s) => joint(body, s * 0.05, 0.03, 0, limb([0, -0.075, 0], [[0, -0.092, 0.016], [0.034, 0.02, 0.046]])));
   /** Its feet when they turn so fast that nobody can count them. */
   const whirl = joint(root, 0, 0.055, 0); for (const s of both) for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, foot = mesh(new THREE.SphereGeometry(0.03, 12, 9).scale(0.8, 0.5, 1.25), plain(i % 2 ? green : "#6ca544")); foot.position.set(s * 0.05, Math.cos(a) * 0.045, Math.sin(a) * 0.045); foot.rotation.x = a; whirl.add(foot); }
   // The shell is a barrel, and empty inside.

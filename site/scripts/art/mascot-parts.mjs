@@ -7,6 +7,21 @@ export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) /
 export const mesh = (geometry, material = skin) => new THREE.Mesh(geometry, material);
 export const joint = (parent, x, y, z, ...parts) => { const g = new THREE.Group(); g.position.set(x, y, z); if (parts.length) g.add(...parts); parent.add(g); return g; };
 
+/** Keeps the pattern of a shape sharp, also where the shape itself is plain. */
+export const sharp = (m, paint = 0.14) => { m.userData.paint = paint; return m; };
+/** A round seam along some spots. */
+export const seam = (spots, r, color, roughness = 0.6) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spots), spots.length * 2, r, 6), new THREE.MeshStandardMaterial({ color, roughness }));
+/** A flat band along some spots on something round, whose middle is at `middle`. */
+export function band(spots, middle, wide, thick, color) {
+  const at = [], index = [], n = 8, t = new THREE.Vector3(), out = new THREE.Vector3(), side = new THREE.Vector3(), p = new THREE.Vector3();
+  spots.forEach((s, i) => {
+    t.copy(spots[Math.min(i + 1, spots.length - 1)]).sub(spots[Math.max(i - 1, 0)]).normalize(); out.copy(s).sub(middle); out.addScaledVector(t, -out.dot(t)).normalize(); side.crossVectors(t, out);
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; p.copy(s).addScaledVector(side, Math.cos(a) * wide).addScaledVector(out, Math.sin(a) * thick); at.push(p.x, p.y, p.z); if (i) { const b = (i - 1) * n + k, c = (i - 1) * n + ((k + 1) % n); index.push(b, b + n, c, c, b + n, c + n); } }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index); g.computeVertexNormals();
+  return mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.85, side: THREE.DoubleSide }));
+}
+
 /** A builder's helmet for a head of about `r`, a good deal too big. Its rim lies at 0. */
 export function helmet(r) {
   const g = new THREE.Group(), shape = (m) => { m.scale.set(1, 0.92, 1.1); return m; };

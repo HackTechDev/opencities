@@ -70,6 +70,8 @@ test("the turtle leaves its shell behind, blushes, and gets both back in order",
   const apart = (t) => { at(t); return p.shell.getWorldPosition(shell).distanceTo(p.body.getWorldPosition(body)); };
   assert.ok(apart(null) < 1e-6 && apart(2.5) < 1e-6);
   for (let t = 3.3; t < 9; t += 0.1) { assert.ok(apart(t) > 0.25, `at ${t}`); assert.ok(Math.hypot(shell.x, shell.z) < 1e-6, "the shell stays where it was"); }
+  // Its arms come out of the holes of the shell, and sit on its body without it.
+  for (const t of [null, 1.2, 2.5, 12]) { at(t); p.arms.forEach((o, i) => assert.ok(Math.abs(o.position.x - (i ? -1 : 1) * 0.134) < 1e-6, `at ${t}`)); } at(6); assert.ok(Math.abs(p.arms[0].position.x - 0.08) < 1e-6);
   at(6); assert.deepEqual(color, was); at(8.8); assert.notDeepEqual(color, was);
   assert.ok(apart(12.5) < 1e-6); assert.deepEqual(color, was);
 });

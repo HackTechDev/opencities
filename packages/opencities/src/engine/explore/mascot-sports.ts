@@ -28,7 +28,9 @@ export function turtle(c: Turtle, time: number, t: number | null) {
   // Legs, or what can still be seen of them.
   const blur = (winds > 0.5 && j < off) || (runs && lap < 0.93); c.whirl.visible = blur; c.whirl.rotation.order = "YXZ"; c.whirl.rotation.set(j * 31, heading, 0);
   c.legs.forEach((l, i) => { const q = i ? -1 : 1; l.visible = !blur; l.rotation.set(-0.75 * slow * (i ? 0 : 1) - 0.5 * brakes + 0.5 * steps * Math.sin(j * 26 + i * Math.PI), 0, q * (0.05 - 0.2 * hides + 0.12 * hero)); });
-  c.arms.forEach((m, i) => { const q = i ? -1 : 1, fist = i ? 0 : hero; m.rotation.set(0.55 * slow * (i ? -1 : 1) + (j < off ? winds * 1.3 * Math.sin(j * 24 + i * Math.PI) : 0) + (runs ? 1.15 - 2 * brakes : 0) - 0.95 * hides - 0.5 * sees, 0, q * (0.5 + 2.2 * fist + (i ? 0.35 * hero : 0) - 1.02 * hides + 1.2 * Math.sin(jump * Math.PI) + (runs ? -0.1 : 0))); });
+  // In its shell its arms come out of the holes. Without it they sit on its narrow body.
+  const inside = bare ? Math.max(1 - part(j, off, off + 0.08), ease(jump)) : 1;
+  c.arms.forEach((m, i) => { const q = i ? -1 : 1, fist = i ? 0 : hero; m.position.x = q * mix(0.08, 0.134, inside); m.rotation.set(0.55 * slow * (i ? -1 : 1) + (j < off ? winds * 1.3 * Math.sin(j * 24 + i * Math.PI) : 0) + (runs ? 1.15 - 2 * brakes : 0) - 0.95 * hides - 0.5 * sees, 0, q * (0.5 + 0.2 * inside + 2.2 * fist + (i ? 0.35 * hero : 0) - 1.02 * hides + 1.2 * Math.sin(jump * Math.PI) + (runs ? -0.1 : 0))); });
   // The head: to you, down at itself, to its shell, and to you again.
   const shame = ease(part(j, shy, shy + 0.15)) * (1 - ease(part(j, home + 0.25, home + 0.9))); c.head.position.y = 0.235 + 0.012 * hero - 0.02 * hides - 0.07 * Math.max(0, lands) + 0.05 * wobble(j, off - 0.9, 14, 5);
   c.head.rotation.set(-0.16 * hero + 0.62 * sees + 0.1 * slow - 0.1 * winds + 0.1 * shame, 1.15 * looks - 0.3 * steps + (idle ? 0.3 * Math.sin(time * 0.45) : 0), 0.05 * shiver + 0.06 * slow); squash(c.head, 0.18 * lands);

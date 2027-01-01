@@ -1,8 +1,8 @@
 // The shapes of the guide animals, made only from our own round pieces. They look toward +z, in meters.
 // Whatever a joke moves is a group of its own, and explore/mascot-acts.ts moves it. `rig` names the parts of an eye, a wig or an arm for explore/mascot-shape.ts.
 import * as THREE from "three";
-import { clay, egg, rod } from "./mascot-clay.mjs";
-import { crown, dark, eye, googly, helmet, joint, mesh, shine, smooth, sunHat, topHat } from "./mascot-parts.mjs";
+import { clay, cut, egg, onSkin, rod } from "./mascot-clay.mjs";
+import { band, crown, dark, eye, googly, helmet, joint, mesh, seam, shine, smooth, sunHat, topHat } from "./mascot-parts.mjs";
 
 /** `chick` is a small yellow one. */
 export function duck(chick = false) {
@@ -78,8 +78,18 @@ function wig() {
 }
 /** A chick that thinks it is a star, with a basketball that is an even bigger one. */
 export function star() {
-  const root = new THREE.Group(), yellow = "#f7c52f", knit = "#3a3c42", cloth = "#ebe7de", orange = "#f08a24", light = new THREE.Color(cloth);
-  const body = joint(root, 0, 0.085, 0, mesh(clay([egg([0, 0.115, 0], [0.122, 0.13, 0.112], knit), egg([0, 0.055, 0.004], [0.128, 0.082, 0.118], knit, { melt: 0.05 })], 0.0105, (p, c) => { c.lerp(light, smooth(0.07, 0.052, p.y)); })));
+  const root = new THREE.Group(), yellow = "#f7c52f", knit = "#3a3c42", cloth = "#8d939b", orange = "#f08a24";
+  const body = joint(root, 0, 0.085, 0, mesh(clay([egg([0, 0.115, 0], [0.122, 0.13, 0.112], knit), egg([0, 0.055, 0.004], [0.128, 0.082, 0.118], knit, { melt: 0.05 })], 0.0105)));
+  // Gray overalls: trousers up to the waist, a bib in front, and two white straps that cross on its back and end under the collar.
+  const suit = [egg([0, 0.115, 0], [0.128, 0.136, 0.118], cloth), egg([0, 0.055, 0.004], [0.134, 0.088, 0.124], cloth, { melt: 0.05 })], waist = 0.088, bib = 0.142, half = 0.06, ahead = (x, y) => onSkin(suit, [x, y, 0], [0, 0, 1]), along = (n, at) => Array.from({ length: n + 1 }, (_, i) => at(i / n));
+  body.add(mesh(clay(cut(suit, (p) => Math.min(p.y - waist, Math.max(p.y - bib, Math.abs(p.x) - half, -p.z))), 0.0095)));
+  const side = ahead(half, waist), turn = Math.atan2(side.x, side.z), hem = "#747a83";
+  body.add(seam([...along(5, (t) => ahead(half, waist + 0.004 + t * (bib - waist - 0.008))), ...along(8, (t) => ahead(half * 0.94 * (1 - 2 * t), bib)), ...along(5, (t) => ahead(-half, bib - 0.004 - t * (bib - waist - 0.008))), ...along(30, (t) => { const a = -turn - 0.04 - t * (Math.PI * 2 - 2 * turn - 0.08); return onSkin(suit, [0, waist, 0], [Math.sin(a), 0, Math.cos(a)]); }), ahead(half, waist + 0.004)], 0.0052, hem));
+  for (const s of [1, -1]) {
+    const middle = new THREE.Vector3(0, 0.1, 0);
+    body.add(band(along(8, (t) => ahead(s * (0.046 + 0.012 * t), bib - 0.014 + t * 0.085)), middle, 0.0125, 0.005, "#fbfaf5"), band(along(10, (t) => onSkin(suit, [s * (0.062 - 0.1 * t), 0.213 - t * (0.213 - waist + 0.006), 0], [0, 0, -1])), middle, 0.0125, 0.005, "#fbfaf5"));
+    const button = mesh(new THREE.SphereGeometry(0.0085, 12, 8), new THREE.MeshStandardMaterial({ color: "#f2c230", roughness: 0.3 })); button.position.copy(ahead(s * 0.047, bib - 0.008)); button.position.z += 0.004; body.add(button);
+  }
   const collar = mesh(new THREE.TorusGeometry(0.083, 0.03, 12, 30), new THREE.MeshStandardMaterial({ color: knit, roughness: 0.9 })); collar.rotation.x = Math.PI / 2; collar.position.y = 0.225; body.add(collar);
   const wings = [1, -1].map((s) => joint(body, s * 0.1, 0.185, 0.01, mesh(clay([rod([0, 0, 0], [s * 0.035, -0.075, 0.008], 0.036, 0.034, knit), egg([s * 0.042, -0.108, 0.012], [0.028, 0.036, 0.03], yellow, { melt: 0.012 })], 0.0085))));
   const head = joint(body, 0, 0.235, 0); head.scale.setScalar(1.12);
@@ -89,7 +99,7 @@ export function star() {
   // What is under the hair: almost nothing.
   const tuft = joint(head, 0, 0.232, 0, mesh(clay([rod([0, 0, 0], [0.004, 0.05, 0.004], 0.007, 0.005, yellow), rod([0, 0, 0], [0.032, 0.036, 0], 0.007, 0.005, yellow), rod([0, 0, 0], [-0.03, 0.038, 0], 0.007, 0.005, yellow)], 0.0045)));
   const hair = wig(), spare = wig(); hair.position.y = 0.1; head.add(hair); root.add(spare);
-  const legs = [1, -1].map((s) => joint(root, s * 0.056, 0.1, 0, mesh(clay([rod([0, 0.02, 0], [0, -0.052, 0], 0.046, 0.043, cloth), egg([0, -0.086, 0.024], [0.042, 0.0155, 0.058], orange, { melt: 0.01 }), egg([0.024, -0.087, 0.066], [0.018, 0.012, 0.024], orange, { melt: 0.014 }), egg([-0.024, -0.087, 0.066], [0.018, 0.012, 0.024], orange, { melt: 0.014 })], 0.0085))));
+  const legs = [1, -1].map((s) => joint(root, s * 0.056, 0.1, 0, mesh(clay([egg([0, -0.086, 0.024], [0.042, 0.0155, 0.058], orange), egg([0.024, -0.087, 0.066], [0.018, 0.012, 0.024], orange, { melt: 0.014 }), egg([-0.024, -0.087, 0.066], [0.018, 0.012, 0.024], orange, { melt: 0.014 })], 0.0085)), mesh(clay([rod([0, 0.02, 0], [0, -0.05, 0], 0.046, 0.043, cloth)], 0.0085)), seam(along(16, (t) => new THREE.Vector3(0.0385 * Math.sin(t * Math.PI * 2), -0.07, 0.0385 * Math.cos(t * Math.PI * 2))), 0.0052, hem)));
   const ball = joint(root, 0, 0, 0, mesh(new THREE.SphereGeometry(0.085, 32, 22), new THREE.MeshStandardMaterial({ color: "#d9702a", roughness: 0.75 }))), line = new THREE.MeshStandardMaterial({ color: "#2a1a12", roughness: 0.8 });
   const ring = (r, x, turn) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0024, 6, 40), line); m.position.x = x; m.rotation.set(...turn); ball.add(m); };
   ring(0.0852, 0, [0, Math.PI / 2, 0]); ring(0.0852, 0, [Math.PI / 2, 0, 0]); ring(0.0655, 0.0545, [0, Math.PI / 2, 0]); ring(0.0655, -0.0545, [0, Math.PI / 2, 0]);

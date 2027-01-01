@@ -19,14 +19,22 @@ export const rod = (from, to, r0, r1, color, { melt = 0.03 } = {}) => {
 /** Cuts away wherever `off` is above 0, with a clean edge. */
 export const cut = (pieces, off) => pieces.map((o) => ({ ...o, far: (p) => Math.max(o.far(p), off(p)) }));
 
+/** How far a spot is outside of the molten pieces. `into` gets their color there. */
+const melted = (pieces) => (p, into) => {
+  let d = pieces[0].far(p); into?.copy(pieces[0].color);
+  for (let i = 1; i < pieces.length; i++) { const o = pieces[i], e = o.far(p), h = Math.min(1, Math.max(0, 0.5 + (0.5 * (d - e)) / o.melt)); d = d + (e - d) * h - o.melt * h * (1 - h); into?.lerp(o.color, h); }
+  return d;
+};
+/** The spot on the skin of the pieces that somebody reaches from `from`, which lies inside, in the direction `way`. */
+export function onSkin(pieces, from, way) {
+  const far = melted(pieces), a = v(from), w = v(way).normalize(), p = new THREE.Vector3(); let low = 0, high = 1;
+  for (let i = 0; i < 30; i++) { const k = (low + high) / 2; if (far(p.copy(a).addScaledVector(w, k)) < 0) low = k; else high = k; }
+  return p.copy(a).addScaledVector(w, low);
+}
+
 /** Turns the pieces into one smooth skin. `paint` may change the color of a spot. */
 export function clay(pieces, cell = 0.012, paint) {
-  const color = new THREE.Color();
-  const far = (p, into) => {
-    let d = pieces[0].far(p); into?.copy(pieces[0].color);
-    for (let i = 1; i < pieces.length; i++) { const o = pieces[i], e = o.far(p), h = Math.min(1, Math.max(0, 0.5 + (0.5 * (d - e)) / o.melt)); d = d + (e - d) * h - o.melt * h * (1 - h); into?.lerp(o.color, h); }
-    return d;
-  };
+  const color = new THREE.Color(), far = melted(pieces);
   const low = pieces.reduce((m, o) => m.min(o.low), v([9, 9, 9])).subScalar(cell * 3), high = pieces.reduce((m, o) => m.max(o.high), v([-9, -9, -9])).addScalar(cell * 3);
   const [nx, ny, nz] = [0, 1, 2].map((i) => Math.ceil((high.getComponent(i) - low.getComponent(i)) / cell) + 1), at = (i, j, k) => i + nx * (j + ny * k), grid = new Float32Array(nx * ny * nz), p = new THREE.Vector3();
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) grid[at(i, j, k)] = far(p.set(low.x + i * cell, low.y + j * cell, low.z + k * cell));
