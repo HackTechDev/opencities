@@ -243,7 +243,7 @@ replace() {
   install -m 0755 "$stage/mini/start.sh" "$BOX/start"
   install -m 0644 "$stage/mini/check.mjs" "$stage/mini/quiet.sh" "$BOX/"
   mkdir -p "$BOX/fetch/mini"
-  install -m 0644 "$stage/mini/"{fetch,run,power,github}.mjs "$BOX/fetch/mini/"
+  install -m 0644 "$stage/mini/"{fetch,line,run,power,github}.mjs "$BOX/fetch/mini/"
   install -m 0644 "$stage/"{speed-result,frame-stats,frames,frame-sandbox,new-shaders}.mjs "$BOX/fetch/"
   mv "$stage/"{node,worker.json,browsers,node_modules,avatars} "$BOX/"
   if $standing; then touch "$BOX/incumbent"; fi

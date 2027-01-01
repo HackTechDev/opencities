@@ -1,7 +1,7 @@
 // Brings speed tests to the Mac mini and their numbers back. It runs every ten minutes in the account that is signed in to GitHub, so it never
 // opens, unpacks or runs what it brings: that is run.mjs, in an account of its own. setup.sh installs a copy that only an
 // administrator can change, so a merge to main can't change what runs here.
-//   node fetch.mjs            one turn: the next pull request that waits for a test, or else the daily round of main
+//   node fetch.mjs            one turn: the daily round of main if due, otherwise the next pull request
 //   node fetch.mjs --check    says whether everything it needs works, and times nothing
 import { execFile, spawn, spawnSync } from "node:child_process";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -114,18 +114,29 @@ export function dispatch(job, answer, revision) {
   return { result: JSON.stringify(clean({ ...answer, pr: job.pr, head: job.head, revision })) };
 }
 
-async function turn() {
-  if (!available()) return "Not polling: standby, offline, on battery or low disk";
-  const kept = (name, none) => { try { return JSON.parse(readFileSync(join(STATE, name), "utf8")); } catch { return none; } }, keep = (name, what) => writeFileSync(join(STATE, name), JSON.stringify(what));
-  const done = kept("done.json", []), starts = kept("starts.json", {}), finish = (id) => keep("done.json", [...done, id].slice(-500));
-  const packs = (name, page = 1) => gh(`repos/${REPO}/actions/artifacts?name=${name}&per_page=100&page=${page}`).artifacts, tests = [], pulls = [];
+export function nextJob(done, api, now = Date.now()) {
+  const packs = (name, page = 1) => api(`repos/${REPO}/actions/artifacts?name=${name}&per_page=100&page=${page}`).artifacts;
+  try {
+    const round = nextRound(packs("daily-round"), done, (id) => api(`repos/${REPO}/actions/runs/${id}`), now);
+    if (round) return round;
+  } catch {
+    console.warn("Could not check the daily round; trying again next turn");
+  }
+  const tests = [], pulls = [];
   for (let page = 1; page <= 5; page++) {
     const list = packs("speed-test", page);
     tests.push(...list);
     if (list.length < 100 || list.every((a) => a.expired)) break;
   }
-  if (tests.some((a) => !a.expired && !done.includes(a.id))) for (let page = 1; page <= 10; page++) { const list = gh(`repos/${REPO}/pulls?state=open&per_page=100&page=${page}`); pulls.push(...list); if (list.length < 100) break; }
-  const job = next(tests, pulls, done, read, (p) => gh(`repos/${REPO}/pulls/${p.number}`)) ?? nextRound(packs("daily-round"), done, (id) => gh(`repos/${REPO}/actions/runs/${id}`));
+  if (tests.some((a) => !a.expired && !done.includes(a.id))) for (let page = 1; page <= 10; page++) { const list = api(`repos/${REPO}/pulls?state=open&per_page=100&page=${page}`); pulls.push(...list); if (list.length < 100) break; }
+  return next(tests, pulls, done, read, (p) => api(`repos/${REPO}/pulls/${p.number}`), now);
+}
+
+async function turn() {
+  if (!available()) return "Not polling: standby, offline, on battery or low disk";
+  const kept = (name, none) => { try { return JSON.parse(readFileSync(join(STATE, name), "utf8")); } catch { return none; } }, keep = (name, what) => writeFileSync(join(STATE, name), JSON.stringify(what));
+  const done = kept("done.json", []), starts = kept("starts.json", {}), finish = (id) => keep("done.json", [...done, id].slice(-500));
+  const job = nextJob(done, gh);
   if (!job) return "No jobs";
   if (job.round && config().reference !== true) return "Not a reference machine";
   if (!locked()) return "Another test is running";

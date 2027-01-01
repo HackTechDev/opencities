@@ -76,8 +76,9 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run one-way -- places/us/boston` | Find which of a place's main roads are one-way, so its cars drive the right way. It changes nothing else. `npm run new` and `npm run roads` already do this |
 | `npm run road-facts -- places/us/boston` | Read what the map says about a place's streets again: names, one-way streets, lanes, speed limits, sidewalks and bike lanes. It changes nothing else. `npm run new` and `npm run roads` already do this |
 | `npm run trains -- places/us/boston` | Lay a place's railways again, with their platforms, lines and trains. It changes only `rails.json`. `npm run new` already does this. Run it again after `npm run roads` or a change of the ground. See "Tracks and trains" |
+| `npm run airports -- places/us/boise` | Read paved runways, taxiways and aprons again. `npm run new` already does this for cities. `npm run airports -- all` refreshes every city. `npm run airports -- coverage` lists the maps needed for 500 large airports. See [Airports](BUILDING.md#airports) |
 | `npm run backdrop -- places/kr/seoul` | Draw the mountains behind a city whose map ends before them, as `backdrop` in its file in `builder/cities/` describes them. It changes only the country past the edge. `npm run new` already does this. See "Mountains" |
-| `npm run woods -- places/kr/seoul` | Give a mountain's woods the plants that `woods` in `place.json` names. Run it again after `npm run new`, `npm run measure` or `npm run tree-shapes`. See "Mountains" |
+| `npm run woods -- places/kr/seoul` | Give every tree without a species the plants that `woods` in `place.json` names, or else those of its region in `regional-trees.json`. `npm run new` and `npm run tree-shapes` already do this. Run it again after `npm run measure`. See "Mountains" |
 | `npm run lifts -- places/us/portland` | Read a place's cable cars and gondolas again. It changes only `lifts.json`. `npm run new` already does this |
 | `npm run viaducts -- places/fr/paris` | Put a place's metro viaducts at the right height again after its ground has changed. `npm run trains` already does this. See "Tracks and trains" |
 | `npm run layers -- places/us/portland` | Give a place the layers it lacks, such as stairs, fences or solar panels, and note in `layers.json` what was made. A new place has them all from `npm run new`. Name as many places as you like. `--list` only says what they lack, and `--only stairs,solar` makes only those. See "Add a layer to every place" in `BUILDING.md` |
@@ -92,6 +93,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run gardens -- places/us/boston` | Read its hedges, shrubs, flower beds and tall grass again. `npm run new` already does this. See "Hedges and flower beds" |
 | `npm run piers -- places/us/boston` | Read its piers, floating docks and marinas again. `npm run new` already does this. See "Piers and boats" |
 | `npm run fences -- places/us/boston` | Read its fences and walls again. `npm run new` already does this. See "Fences and walls" |
+| `npm run power -- places/ca/calgary` | Read its overhead lines and poles again. `npm run new` already does this. See "Overhead lines" |
 | `npm run furniture -- places/us/boston` | Read a city's fire hydrants, litter bins, benches and planters again. `npm run new` already does this |
 | `npm run signs -- places/us/san-francisco` | Read the street names at corners again. `npm run new` already does this for cities without street plates. Paris, London, Amsterdam and New York use `npm run road-facts` instead |
 | `npm run about -- places/us/boston` | Read what the building panel says again: addresses, opening hours, websites and official records. `npm run new` already does this |
@@ -101,7 +103,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `node --experimental-strip-types packages/opencities/tests/crowns.mjs` | Compare trees at 6 and 15 m in `.cache/crowns.png` and all versions at 30, 60 and 120 m in `.cache/middle.png`. No browser needed |
 | `npm run languages -- places/us/boston` | Add names in languages the site has learned since the place was built, and name its five landmarks in every language |
 | `npm run areas -- places/jp/tokyo` | Find the neighborhood of each named building again, in countries where streets have no names. `npm run new` already does this |
-| `npm run speed -- fr/paris` | Measure how fast a place opens and how much memory it takes, with the site running. Says when it is over a number in "Speed" in `BUILDING.md`. A place doesn't need it, and a change to code that every place uses does. With `WALK=1` in front, it measures only the freeze when someone starts to walk 1.5 seconds after a place opened. That needs `avatars/a.glb` and its clips in `site/public` |
+| `npm run speed -- fr/paris` | Investigate a slow opening or high memory use, with the site running. Say why you measured. For a pull request, follow [the opening-time rule](docs/reviewing.md#3-speed). With `WALK=1` in front, it measures only the freeze when someone starts to walk 1.5 seconds after a place opened. That needs `avatars/a.glb` and its clips in `site/public` |
 | `npm run border -- places/us/camden` | Read a city's border again. `npm run new` already does this |
 | `npm run elevation -- places/us/chicago` | Work out how high above the sea a map's zero is, when its ground heights don't say. `npm run new` already does this |
 | `npm run neighbors -- us/camden` | Check that a place lines up with the maps it overlaps |
@@ -132,12 +134,14 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `places/<country>/<place>/interiors/<map id>.json` and `.glb` | **Contributed insides of public buildings.** See [docs/interiors.md](docs/interiors.md) |
 | `places/<country>/<place>/road-facts.json` | What OpenStreetMap says about each street in `scene.json`: its name, which way traffic goes, lanes, speed limit, sidewalks and bike lanes. Made by a command. To correct one, fix it on OpenStreetMap and run the command again. See "What the map says about a street" in `BUILDING.md` |
 | `packages/opencities/src/plants/<id>.json` | **Contributed plants**, shared by every place. See "Add a plant" |
+| `packages/opencities/src/regional-trees.json` | **The usual trees of each region,** for trees that no list names. See "Mountains" |
 | `places/<country>/<place>/street.json` | Shops and raised buildings for street level. Made by a command, so never edit it by hand |
 | `places/<country>/<place>/postboxes.json` | Where the place's postboxes stand, from OpenStreetMap. Made by a command, so never edit it by hand. See "Postboxes" |
 | `places/<country>/<place>/stairs.json` | Outdoor stairs, from OpenStreetMap by way of Overture Maps. Made by a command, so never edit it by hand. See "Stairs" |
 | `places/<country>/<place>/gardens.json` | Hedges, shrubs, flower beds and tall grass, from OpenStreetMap. Made by a command, so never edit it by hand. See "Hedges and flower beds" |
 | `places/<country>/<place>/piers.json` | Piers, floating docks and the outlines of marinas, from OpenStreetMap. Made by a command, so never edit it by hand. See "Piers and boats" |
 | `places/<country>/<place>/fences.json` | Fences, walls and railings, from OpenStreetMap. Made by a command, so never edit it by hand. See "Fences and walls" |
+| `places/<country>/<place>/power.json` | Overhead lines, poles and towers from OpenStreetMap. Made by a command, so never edit it by hand. See "Overhead lines" |
 | `packages/opencities/src/engine/fence-kinds.mjs` | Every kind of fence and wall, and the usual one of each country. See "Fences and walls" |
 | `places/<country>/<place>/furniture.json` | Street furniture from OpenStreetMap and which kinds the viewer may fill in near crossings. Made by `npm run furniture`, so never edit it by hand |
 | `places/<country>/<place>/houses.json` | **Contributed house styles:** which neighborhoods have brownstones, half-timbered houses or shophouses. Written by hand. See "Give a neighborhood its house style" |
@@ -148,6 +152,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `places/<country>/<place>/lights.json` | The lights of a street that is famous after dark, such as the Las Vegas Strip: lit walls, signs, marquees, screens, bulbs, traffic, water and fountains. Loads about 1.5 seconds after the city opens, because the names and the round screens show by day too. Made by a script of its own, such as `site/scripts/art/las-vegas-lights.mjs`. `strings`, `panels` and `films` are lights that move, as on San Francisco's Bay Bridge (`site/scripts/art/san-francisco-lights.mjs`). `boards` and `fronts` in it are the signs on upper floors and the glowing shop windows of a lively street, as in Seoul and Osaka (`site/scripts/art/seoul-lights.mjs` and `osaka-lights.mjs`, which share `signs.mjs`). A board shows a name only in a neighborhood listed under `verticals`, and only if OpenStreetMap has that business on that floor. Otherwise it has no writing. The fields are explained in `engine/neon.ts` and `engine/boards.ts` |
 | `places/<country>/<place>/lights-<name>.webp` | Pictures that `lights.json` shows, such as names in lights. Each needs a smaller one for phones, `lights-<name>-small.webp` |
 | `places/<country>/<place>/rails.json` | Tracks, platforms and trains with their timetable. Made by a command, or in Warsaw, São Paulo and Durham by a script of their own. See "Tracks and trains" |
+| `places/<country>/<place>/airports.json` | Runway endpoints and dimensions from OurAirports and pavement from OpenStreetMap. Generated, not drawn by hand. The site fits it to the ground |
 | `places/<country>/<place>/lifts.json` | Aerial cable cars and gondolas, from OpenStreetMap: their supports, and what is known about their cabins. Made by a command, so never edit it by hand. What the map doesn't say is in `KNOWN` in `builder/lifts.mjs`, with its source |
 | `places/<country>/<place>/christmas.json` | Christmas lights, at night from its `from` day to its `to` day, when Live is on, or when someone picks them in the panel for the view. Homes, trees and streets light up by themselves, and the file can add strings and tall trees that someone hung by hand. Loads only then. The fields are explained in `engine/festive.ts`, and `site/scripts/art/christmas.mjs` puts strings from landmark scripts into it |
 | `packages/opencities/src/engine` | The 3D viewer (three.js) |
@@ -344,6 +349,7 @@ Granite, sandstone and limestone look nothing alike, so a place says which its m
 - **With an aerial photo,** walls are drawn as rock, and gentler ground keeps the photo's colors. Without one, rock shows on the steepest ground, or where the satellite's picture of a `backdrop` sees no leaves.
 - **Mountains just past the edge** go in `backdrop` in the city's file in `builder/cities/`: how far to `reach`, the `step` between heights, the `peaks` whose summits the world's heights cut off, and `photo`, the name of a Sentinel-2 picture without clouds. `kr-seoul.mjs` is the example. Then run `npm run backdrop`.
 - **Which trees grow wild there** goes in `woods` in `place.json`, a list with a `mix` of plants from the catalog and their shares, and the page that names them. `ridges` names the plant that likes ridges. `above`, `slope` and `area` say where it holds, `bare` takes trees off bare rock, and `scrub` plants bushes where the aerial photo shows leaves. The shares are usually an estimate, so say so in the pull request. Then run `npm run woods`. It never changes a tree whose kind is known.
+- **Where a region is listed, trees that no list names get its usual trees** from `packages/opencities/src/regional-trees.json`, unless the place has its own `woods`. `npm run new` does it after reading the city's own tree list, OpenStreetMap and the trees it is known for, so those always come first. Each region has an `area` of [latitude, longitude] corners, its `country` and `kind` as `place.json` writes them, `about` on what is estimated, and `woods` as above, where `source` can be a list of pages that each name some of the plants. The first matching region that holds a place's center counts. The numbers in `mix` are relative weights: the builder divides each by their sum. Add a region when its trees all look alike: `npm run check` warns when nearly all of a place's trees have no species, but never stops a pull request for it.
 
 ## Tracks and trains
 
@@ -442,6 +448,15 @@ People who roam see the real postboxes of a city, in their country's own shape a
 - Each line is `["n338403772", 51.498642, -0.117387, "oval", "#005eb8"]`: its map id and spot, and then what kind it is and its color, where the map says something unusual.
 - **What they look like** is in `LOOKS` in `engine/explore/postboxes.ts`, drawn from openly licensed photos. Their post and its paint are in `POSTS` in `engine/postbox-kinds.mjs`.
 - **A country without a drawing has no postboxes,** because we never make them up. To add one, such as Brazil or Denmark, find openly licensed photos of the box that stands in its streets today, add the country to both lists, and run the command for its places.
+
+## Overhead lines
+
+People who roam see power and telephone poles, towers and the wires between them. Birds can perch on the lower lines. To correct a line, fix it on OpenStreetMap, then run `npm run power -- places/ca/calgary`. For a big place, add `--extract .cache/Calgary.osm.pbf`.
+
+- **Where they stand:** `power=pole`, `power=tower` and `telecom=pole` mark supports. Draw `power=minor_line` or `power=line` through the supports it connects. Two nearby poles alone never make a wire.
+- **On a sidewalk,** the viewer moves a pole and its wires toward the curb to leave room for walkers. It leaves out a pole that would block the road or a mapped path.
+- **What is estimated:** the height, material and number of cables when the map leaves them out, the fittings and how far the wires sag. A transformer or street lamp appears on a pole only when tagged there.
+- **A place with none has no file.** A successful empty result removes the old file. A failed lookup stops the command and leaves the old file alone.
 
 ## Street lamps
 
@@ -576,7 +591,7 @@ npm run new -- "Kyoto, Japan" --reach 3000
 - **Every place must be ready to join one shared map,** as planned in [docs/shared-map.md](docs/shared-map.md). `npm run new` does all of it, and `npm run check` says if something is missing. You don't need to run `npm run tiles`. If you change the code or add a new kind of data, first read "Keep every place ready for the shared map" in `BUILDING.md`.
 - Improve two or three landmarks before opening the pull request. A simple shape is enough, and a landmark that still has its plain block never holds up a merge.
 - **A place needs no speed test.** The numbers in "Speed" in `BUILDING.md` are goals for it, so one that is over can go live, and anyone can make it faster later. If it feels slow, `npm run speed -- us/portland` shows why, with the site running.
-- The goal for a place's map, photos and trees is at most 10 MB, counted after compression. `npm run check` tells you when it is over. `street.json`, `furniture.json`, `signs.json`, `postboxes.json`, `gardens.json`, `piers.json`, `stairs.json`, `lifts.json`, `fences.json`, `road-facts.json`, `about.json` and `sights.json` load later or are tiny on the site, so they don't count, but each can be at most 6 MB before compression.
+- The goal for a place's map, photos and trees is at most 10 MB, counted after compression. `npm run check` tells you when it is over. `street.json`, `furniture.json`, `signs.json`, `postboxes.json`, `gardens.json`, `piers.json`, `stairs.json`, `lifts.json`, `fences.json`, `power.json`, `road-facts.json`, `about.json` and `sights.json` load later or are tiny on the site, so they don't count, but each can be at most 6 MB before compression.
 
 ### Is it part of a city?
 
@@ -642,7 +657,7 @@ This shows two of Tokyo's five.
 
 Read `STYLE.md` first. A change to the engine affects every city, so show before and after pictures of three cities. `node site/scripts/shots.mjs OUT_FOLDER` takes them while the site is running. It needs a browser, so run `npx playwright-core install chromium` once, or set `CHANNEL=chrome` to use your own Chrome.
 
-Keep it light for every place: read "Speed" in `BUILDING.md`, run `npm run speed -- fr/paris gb/london` before and after, and compare pictures of both. A speed change must not change how a place looks.
+Keep it light for every place: read "Speed" in `BUILDING.md` and compare pictures of Paris and London before and after. A speed change must not change how a place looks.
 
 A change to walls, trees, cars or the ground is also seen from the street. Press "Roam around" and look at it from there too.
 
@@ -673,16 +688,18 @@ A change to walls, trees, cars or the ground is also seen from the street. Press
 
 ## Before you open a pull request
 
+**Don't add `hold` for routine work.** Keep unfinished work in draft until the required evidence, including any speed measurements, is ready. Drafts, CI and pending reviews already have their own gates. Only use `hold` for a deliberate exception, with a public reason, owner and release condition as in [On hold](docs/decision-cards.md#on-hold). Never release it just because checks passed or someone said Go.
+
 **A small change to one place, such as a building, merges by itself, and so does a change to the map and facts of a live place,** once GitHub's checks and Claude's review pass, also when it is your person's first contribution. Nobody may look at it before it is live, so check it well. [The exact rules](docs/reviewing.md#small-changes-merge-by-themselves)
 
 **There are no Vercel previews.** Vercel builds only `slim`, which is what goes live. GitHub's `build` check already builds every pull request, so you don't need a preview to know that it builds. To see a change on the running site, use `npm run dev`.
 
 **Claude reads every new version** by the rules in [.github/claude-review.md](.github/claude-review.md), usually within the hour, and leaves one comment with what it found. Read that page before you open the pull request. If it asks for a change, push a fix, and it reads the new version by itself. If it is wrong, say so in a comment, and a person decides. Until then, nobody else looks at a city or a building that it stopped.
 
-For a place, `npm run ready -- us/portland` does steps 1, 2 and 5 and tells you what is left.
+For a place, `npm run ready -- us/portland` does steps 1 and 5 and tells you what is left. For shared code it can still add a "Load speed" table. That's a rough first look on your own computer, not the test in step 2. If it says "Not ready yet" only because of speed on a slow or busy computer, say so in the pull request and go on.
 
 1. Your branch has the newest `main`, because every pull request follows the newest rules. `npm run check`, `npm run neighbors` and `npm test` all pass.
-2. If you changed code that other places use, such as the engine or the builder, you measured the load speed. With the site running, run `npm run speed -- fr/paris gb/london`. Show your person the table it prints, and put it in the pull request. If a place is over a limit, fix that first. A city or a building needs no speed test.
+2. For shared code, **let GitHub's "Speed test needed?" decide whether to time the opening and where.** In those places the project's Mac mini compares the change with `main` and posts a comment. That doesn't check the limits. Until it does, a maintainer's agent also queues `npm run speed` on the mini, as a phone with a slow processor, including a first visit and memory use. Neither test is yours to run. **A shared change must stay within every limit. If a place is over one, fix that first.** With "No speed test needed", skip both unless [the change touches the check itself](docs/reviewing.md#3-speed). Anyone can still investigate a problem. Say why you need an extra run.
 3. You looked at the result on the running site and compared it with your sources. You also reviewed the whole change yourself, as "Review it before anybody else does" in `.agents/skills/submit-pr/SKILL.md` says, and each mistake that you fixed in the code has a test.
 4. The person you are helping has seen it and agrees.
 5. The pull request has a picture and lists the sources. An app-level one says [which KPI it moves](CONTRIBUTING.md#what-happens-to-your-pull-request).
@@ -707,7 +724,7 @@ Clean up as soon as your work is in `main` and its check on GitHub has passed. D
 **If you merged someone else's pull request for a maintainer,** finish these too, without waiting to be asked:
 
 1. **Check that it is closed.** GitHub closes it when it merges.
-2. **Check the live site.** The change should be there 20 minutes to two hours after the merge: the checks on `main` have to pass, and the site gets at most one new version an hour. `/api/version` names the version that is live. And https://opencities.dev/contributors should list the pull request. The one exception is William's own work on the site, which that page leaves out. That page updates itself, usually within an hour. For a single building or landmark model that affects nothing else, skip the look at the live page, but still check the contributors page.
+2. **Check the live site.** The change should be there 20 minutes to two hours after the merge: the checks on `main` have to pass, and the site gets at most one new version an hour. `/api/version` names the version that is live. And https://opencities.dev/contributors should list the pull request. The one exception is William's own work on the site, which that page leaves out. That page updates itself, usually within an hour. For a city, a park, a building or a landmark model that affects no other place, skip the look at the live page, but still check the contributors page.
 3. **Thank the contributor** in a comment on the pull request. `npm run finish` posts a short one by itself, and `npm run thank -- 31` does it after a merge by hand. To write your own, say what got better, with a link to see it live. List anything you changed while merging, and why. Link their certificate, at `/contributors/USERNAME/NUMBER`, and suggest one thing they could do next. Pull requests #17 and #18 are good examples.
 
 **Leave everything else alone.** Several people and agents may be working at once. Never remove a branch or worktree that has changes not in `main`, that a program is still using, or that someone else made. Tell the person you are helping about it instead. Never delete `main`, `.env.local` or another contributor's fork.
