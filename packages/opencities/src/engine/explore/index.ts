@@ -446,7 +446,7 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
     if (!list.length || closed()) return;
     const [{ petsOf }, { dryOf, spotsOf }] = await Promise.all([import("./pets.ts"), import("./pet-spots.ts")]), from = pets.start, side = from.exact ? null : streetNear(roads, decks, from.x, from.z, undefined, walk, sidewalk);
     const around = { walls: () => contact, edge: net.edge, dry: dryOf(lie), quiet: pets.quiet, start: side ? { x: side.x, z: side.z, facing: -(Math.cos(side.along + from.facing) < 0 ? side.along + Math.PI : side.along) } : from, reach };
-    if (!closed()) company = petsOf(stage, world, { edge: (x, z) => (around.dry(x, z) ? net.edge(x, z) : 0) }, things, surface, list, pets.folder, () => named, () => matchMedia("(prefers-reduced-motion: reduce)").matches, (pet) => spotsOf(pet.on, around), words, street?.built);
+    if (!closed()) company = petsOf(stage, world, { edge: (x, z) => (around.dry(x, z) ? net.edge(x, z) : 0) }, things, surface, list, pets.folder, () => named, () => matchMedia("(prefers-reduced-motion: reduce)").matches, (pet) => spotsOf(pet.on, around), words, street?.built, () => crowd?.who ?? []);
   }).catch((e) => { if (!closed()) console.warn("Pets:", e); });
   let names: ReturnType<typeof streetSigns> | undefined;
   if (signs) void Promise.all([import("./street-signs.ts"), signs(), paths]).then(([{ streetSigns }, f, paths]) => {
@@ -462,7 +462,7 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
     crowd = null;
     if (!url || closed()) return;
     const mine = calling = new AbortController(), { signal } = mine, sunken = nearPit(pits ?? []);
-    const clear = (x: number, z: number, r: number) => { const y = ground(x, z); return !sunken(x, z) && !things.push({ x, y, z }, r, TALL) && walls.fits(x, y, z, r, TALL); };
+    const clear = (x: number, z: number, r: number) => { const y = ground(x, z); return !sunken(x, z) && !company?.lives(x, z, r) && !things.push({ x, y, z }, r, TALL) && walls.fits(x, y, z, r, TALL); };
     try {
       const [{ walkers }, f] = await Promise.all([import("./walkers.ts"), file]);
       if (signal.aborted) return;

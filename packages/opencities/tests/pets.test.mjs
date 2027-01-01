@@ -148,9 +148,9 @@ test("nobody jokes beside a church or in the water", () => {
 });
 
 /** Someone who stands at 0, 0 of an empty square, with animals around. */
-async function square(list, { still = false, fits = () => true, edge = () => 9, welcome = "", lines = [], find = (pet) => pet.spots, known } = {}) {
+async function square(list, { still = false, fits = () => true, edge = () => 9, welcome = "", lines = [], find = (pet) => pet.spots, known, people } = {}) {
   const added = [], stage = { add: (...o) => added.push(...o) }, calls = [], camera = new THREE.PerspectiveCamera(50, 1.6), world = { ground: () => 0, floor: () => 0, push: (p, radius) => !fits(p.x, p.z, radius) };
-  const g = petsOf(stage, world, { edge }, { clear: () => true }, {}, list, "", () => true, () => still, find, { welcome, lines }, known, async (url) => { calls.push(url); return petIn(fileOf(url.slice(0, -4))); });
+  const g = petsOf(stage, world, { edge }, { clear: () => true }, {}, list, "", () => true, () => still, find, { welcome, lines }, known, people, async (url) => { calls.push(url); return petIn(fileOf(url.slice(0, -4))); });
   const walk = async (seconds, me = { x: 0, y: 0, z: 0 }, speed = 0, seen = () => {}) => { for (let t = 0; t < seconds; t += 0.1) { g.follow(0.1, me, speed, camera); seen(g.shown()); if (t < 1) await new Promise((r) => setImmediate(r)); } };
   return { g, walk, calls, added };
 }
@@ -269,4 +269,11 @@ test("a pet stops hopping only where its joke has room, and stands on the ground
   await walk(1); const body = added.find((o) => o.isSkinnedMesh);
   for (let i = 0; i < 900; i++) { await walk(0.1, { x: 30, y: 0, z: 8 }); const [o] = g.shown(); if (was && o.x === was.x && o.z === was.z) { stood++; most = Math.max(most, o.z); assert.ok(Math.abs(body.position.y) < 0.25); } was = o; }
   assert.ok(stood > 300 && most <= 8.6 + 0.01, `it stops ${most}`); g.dispose();
+});
+
+test("simulated people and pets keep out of each other's way", async () => {
+  const who = [{ x: 1, z: 20 }], { g, walk } = await square([at(0, 20)], { people: () => who }); let was = null, hops = 0;
+  await walk(2); assert.ok(g.lives(0.5, 20, 0.35) && !g.lives(3, 20, 0.35));
+  for (let i = 0; i < 600; i++) { await walk(0.1); const [o] = g.shown(); if (was && (o.x !== was.x || o.z !== was.z)) { hops++; if (i > 50) assert.ok(Math.hypot(o.x - 1, o.z - 20) > 0.9); } was = o; }
+  assert.ok(hops > 20); g.dispose();
 });

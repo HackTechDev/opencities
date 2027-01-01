@@ -29,6 +29,8 @@ export const RANGE = 1.5;
 const HOP = 0.5, HIGH = 0.24, TAKES = 0.4;
 /** How near it hops to a visitor and to another pet, in meters. */
 const APART = 1.9, BESIDE = 2.6;
+/** How near it hops to simulated people, and how much room they leave it, in meters. */
+const CROWD = 1.3, LEFT = 1;
 /** How far from a wall it stops, so its joke has room. */
 const ROOM = 1.9;
 const turned = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -60,7 +62,7 @@ const patch = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: fa
 const fileFrom = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} answered ${r.status}`); return petIn(await r.arrayBuffer()); };
 
 /** The pets of a city around someone who roams. Only the nearest few are loaded and drawn, and each tells its joke when somebody comes close. */
-export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor" | "push">, roads: Pick<Roads, "edge">, things: Pick<Things, "clear">, uniforms: Record<string, THREE.IUniform>, list: Pet[], folder: string, named: () => boolean, still: () => boolean, /** Where a pet can stand, the best spot first, or null while its building isn't there yet. */ find: (pet: Pet) => Spot[] | null, /** What the pet at the start says, and what each can answer to a click. */ { welcome = "", lines = [] }: { welcome?: string; lines?: string[] } = {}, /** In a city that loads in squares, whether everything around a place is there. */ known: ((x: number, z: number) => boolean) | undefined = undefined, load: (url: string) => Promise<PetFile> = fileFrom) {
+export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor" | "push">, roads: Pick<Roads, "edge">, things: Pick<Things, "clear">, uniforms: Record<string, THREE.IUniform>, list: Pet[], folder: string, named: () => boolean, still: () => boolean, /** Where a pet can stand, the best spot first, or null while its building isn't there yet. */ find: (pet: Pet) => Spot[] | null, /** What the pet at the start says, and what each can answer to a click. */ { welcome = "", lines = [] }: { welcome?: string; lines?: string[] } = {}, /** In a city that loads in squares, whether everything around a place is there. */ known: ((x: number, z: number) => boolean) | undefined = undefined, /** The simulated people on the streets. */ people: () => readonly { x: number; z: number }[] = () => [], load: (url: string) => Promise<PetFile> = fileFrom) {
   const all: One[] = list.filter((m) => Object.hasOwn(ACTS, m.kind)).map((pet, i) => ({ pet, spots: null, speech: null, hello: null, answer: null, at: undefined, home: new THREE.Vector3(), out: 0, trip: null, stay: 1 + Math.random() * 2, turn: 0, far: Infinity, body: null, label: null, shade: null, wanted: false, coming: false, tries: 0, own: i * 7.3, joke: null, rest: 0, met: false }));
   /** Whose spot isn't known yet. The one that welcomes people comes first. */
   const lost = [...all].sort((a, b) => Number(b.pet.on === "start") - Number(a.pet.on === "start"));
@@ -107,6 +109,7 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
       const { x, y, z } = from.clone().lerp(to, i / hops), low = floor(x, z);
       // Not up a step, and not through anybody.
       if (Math.abs(low - y) > 0.15 || Math.abs(low - from.y) > 0.4 || Math.hypot(x - me.x, z - me.z) < APART || !free(x, low, z)) return null;
+      if (people().some((p) => Math.hypot(p.x - x, p.z - z) < CROWD)) return null;
       high.push(low);
       if (all.some((q) => q !== o && q.at && Math.min(Math.hypot(q.at.x - x, q.at.z - z), q.trip ? Math.hypot(q.trip.to.x - x, q.trip.to.z - z) : Infinity) < BESIDE)) return null;
     }
@@ -214,6 +217,8 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
       if (hit.speech) { hit.speech.dispose(); hit.speech = null; hit.hello = HELLO; }
       return true;
     },
+    /** Whether a pet lives there, so simulated people walk around it. */
+    lives: (x: number, z: number, r: number) => all.some((o) => o.at && Math.hypot(o.home.x - x, o.home.z - z) < LEFT + r),
     /** The ones that are drawn now, for tests and for whoever wants to know. */
     shown: () => all.filter((o) => o.body).map((o) => ({ by: o.pet.by, kind: o.pet.kind, x: o.at!.x, y: o.at!.y, z: o.at!.z, far: o.far, joke: o.joke, talks: o.answer !== null })),
     clear() { for (const o of all) strip(o); since = 1; },
