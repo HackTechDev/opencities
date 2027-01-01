@@ -47,6 +47,8 @@ The files in `buildings/` are our own shapes. Outlines come from OpenStreetMap (
 
 ### Teatre-Auditori
 
+Plain blocks from the laser scan, without the entrance, windows and sign. Only the colors are estimated from this photo.
+
 - [Teatre Auditori Sant Cugat Catalunya.jpg](<https://commons.wikimedia.org/wiki/File:Teatre_Auditori_Sant_Cugat_Catalunya.jpg>), 1997, CC BY-SA 3.0
 
 ### Rectoria de Sant Cebrià

@@ -1,6 +1,6 @@
 // The Túnel de Can Bellet in Sant Cugat del Vallès, which leads from Plaça dels Arreus under a hill to the roundabout at Avinguda d'Europa.
 // It also closes the roundabout at Carrer d'Alfons d'Aragó, north of Volpelleres station, where the railway passes under the whole of it, and lays Plaça de Cerdanyola over Avinguda de les Roquetes.
-// Run with: node site/scripts/art/sant-cugat-tunnels.mjs. It can run again at any time, and has to after `npm run new` and `npm run roads`, which leave tunnels out.
+// Run with: node site/scripts/art/sant-cugat-del-valles-tunnels.mjs. It can run again at any time, and has to after `npm run new` and `npm run roads`, which leave tunnels out.
 // It changes `decks` and `oneWay` in scene.json and `tunnels` in place.json. The ground at both mouths comes from `mouths` in `builder/cities/es-sant-cugat-del-valles.mjs`.
 // Both roads are OpenStreetMap's (w124127067 and w124124530). Their heights at the mouths are the map's own ground, from the ICGC laser scan. Between them the road is an estimate: the hill is hardly higher than the walls that the viewer draws, so the road dips until its ceiling is under the ground.
 import { readFileSync, writeFileSync } from "node:fs";

@@ -291,7 +291,7 @@ async function bridges(box, say) {
   const grid = await scan.once(box, say), seen = await scan.decks(box, say), { half, center } = grid, rail = slopes(grid, CARRIED, 4), kx = METERS * Math.cos((center[0] * Math.PI) / 180);
   return Object.assign((lat, lon, expected) => { const up = seen(lat, lon, expected), bed = up === null ? undefined : rail((lon - center[1]) * kx + half, half - (lat - center[0]) * METERS); return bed !== undefined && up > bed / 10 + 2.5 ? bed / 10 : up; }, { doubt: true, every: true });
 }
-/** The streets that lead into the Túnel de Can Bellet, up to its mouths, as OpenStreetMap has them. `site/scripts/art/sant-cugat-tunnels.mjs` lays the road through it. */
+/** The streets that lead into the Túnel de Can Bellet, up to its mouths, as OpenStreetMap has them. `site/scripts/art/sant-cugat-del-valles-tunnels.mjs` lays the road through it. */
 const STREETS = [[[41.480354, 2.068696], [41.481329, 2.06689]], [[41.480433, 2.068776], [41.481412, 2.066978]], [[41.483406, 2.064665], [41.48336, 2.064762], [41.4833, 2.06483], [41.483214, 2.064899]], [[41.48349, 2.064926], [41.483423, 2.064917], [41.483303, 2.064982]]];
 /**
  * The ground at the mouths of tunnels, in decimeters above the sea. The hill stands right behind a mouth, so heights 3 m apart put a ramp on the last meters of the track, which lifted it far along the line.
@@ -387,7 +387,7 @@ const MOUTHS = [
 const INTO = unpacked(MOUTHS);
 /**
  * Streets that pass under a lid or a bridge, where the scan fills the ground. `half` is half the width of their bed in meters, and `line` their middle, as OpenStreetMap has it.
- * `tunnel` is the part that the map calls a tunnel, which `npm run new` leaves out of the roads. `lid` is the height of what lies over it, in meters above the map's zero, where the map draws no bridge. Two heights are those at the start and the end of the tunnel, for a lid that slopes along it. Both are for `site/scripts/art/sant-cugat-tunnels.mjs`.
+ * `tunnel` is the part that the map calls a tunnel, which `npm run new` leaves out of the roads. `lid` is the height of what lies over it, in meters above the map's zero, where the map draws no bridge. Two heights are those at the start and the end of the tunnel, for a lid that slopes along it. Both are for `site/scripts/art/sant-cugat-del-valles-tunnels.mjs`.
  */
 export const CUTTINGS = [
   { half: 7, line: [[41.478656, 2.094585], [41.477995, 2.095391], [41.477421, 2.096081], [41.476902, 2.096713], [41.47615, 2.09764]] }, // Avinguda de les Roquetes under Plaça de Cerdanyola (w28038567, w126156881, w539422473 and w539422472)
