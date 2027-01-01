@@ -11,24 +11,25 @@ const jointed = (H, pivots, { neck, tail, flipper = 0.2 }) => ({ soft: 0.03 * H,
   return p.length > 1 ? [most * smooth(p[0][0] + 0.04, p[0][0] - 0.06, Y), smooth(p[1][0] + 0.03, p[1][0] - 0.03, Y), smooth(p[2][0] + 0.02, p[2][0] - 0.02, Y)] : [most * smooth(0, flipper, Math.hypot(Y - p[0][0], Z - p[0][1])), 0, 0];
 } });
 
-/** A bird that walks. `upright` is a penguin, and the others hold their back level. */
+/** A bird that walks. `upright` is a penguin, and the others hold their back level. `tall` has the long thin neck and the small head of a rhea. */
 export function bird(o) {
   const H = o.high, S = (p) => p.map((v) => v * H), c = o.coat, up = o.upright, tall = o.legs ?? (up ? 0.12 : 0.5), beak = { long: 0.12, deep: 0.03, ...o.beak }, tail = o.tail ?? (up ? 0.1 : 0.2);
   // Shares of the whole height, from the feet to the top of the head.
-  const hip = up ? 0.16 : 0.46, hz = up ? 0.03 : 0.04, B = up ? [0.7, -0.01] : [0.66, -0.17], P = up ? [0.84, -0.03] : [0.86, -0.27];
+  const hip = up ? 0.16 : o.tall ? 0.52 : 0.46, hz = up ? 0.03 : 0.04, B = up ? [0.7, -0.01] : o.tall ? [0.67, -0.16] : [0.66, -0.17], P = up ? [0.84, -0.03] : o.tall ? [0.93, -0.3] : [0.86, -0.27], q = o.tall ? 0.52 : 1;
   const pieces = up
     ? [flesh([S([0, 0.09, 0.06, 0.1, 0.1]), S([0, 0.24, 0.02, 0.17, 0.165]), S([0, 0.45, -0.01, 0.175, 0.17]), S([0, 0.64, -0.005, 0.135, 0.13]), S([0, 0.76, -0.01, 0.095, 0.095])], { k: 0.05 * H, taper: 0, core: true })]
+    : o.tall ? [flesh([S([0, 0.53, 0.3, 0.06, 0.06]), S([0, 0.59, 0.18, 0.15, 0.13]), S([0, 0.62, 0.01, 0.172, 0.155]), S([0, 0.645, -0.13, 0.105, 0.115])], { k: 0.06 * H, taper: 0, core: true })]
     : [flesh([S([0, 0.5, 0.32, 0.06, 0.05]), S([0, 0.54, 0.16, 0.155, 0.13]), S([0, 0.57, -0.02, 0.185, 0.17]), S([0, 0.62, -0.16, 0.13, 0.13])], { k: 0.06 * H, taper: 0, core: true })];
-  pieces.push({ ...flesh(up ? [S([0, 0.7, -0.01, 0.105, 0.105]), S([0, 0.82, -0.02, 0.085, 0.09])] : [S([0, 0.63, -0.15, 0.11, 0.11]), S([0, 0.76, -0.23, 0.075, 0.08]), S([0, 0.86, -0.27, 0.07, 0.075])], { k: 0.05 * H, taper: 0 }), neck: true, limb: 5 });
-  pieces.push({ ...egg(S([0, P[0] + 0.045, P[1] - 0.03]), S(up ? [0.082, 0.082, 0.105] : [0.078, 0.082, 0.1]), { k: 0.04 * H }), neck: true, limb: 5 });
-  const foot = up ? 0.055 : 0.05, thick = up ? 0.045 : 0.026;
+  pieces.push({ ...flesh(up ? [S([0, 0.7, -0.01, 0.105, 0.105]), S([0, 0.82, -0.02, 0.085, 0.09])] : o.tall ? [S([0, 0.64, -0.13, 0.08, 0.085]), S([0, 0.71, -0.22, 0.04, 0.045]), S([0, 0.82, -0.28, 0.026, 0.03]), S([0, 0.94, -0.3, 0.027, 0.03])] : [S([0, 0.63, -0.15, 0.11, 0.11]), S([0, 0.76, -0.23, 0.075, 0.08]), S([0, 0.86, -0.27, 0.07, 0.075])], { k: 0.05 * H * q, taper: 0 }), neck: true, limb: 5 });
+  pieces.push({ ...egg(S([0, P[0] + 0.045 * q, P[1] - 0.03 * q]), S((up ? [0.082, 0.082, 0.105] : [0.078, 0.082, 0.1]).map((v) => v * q)), { k: 0.04 * H * q }), neck: true, limb: 5 });
+  const foot = up ? 0.055 : 0.05, thick = up ? 0.045 : o.tall ? 0.018 : 0.026;
   for (const [limb, e] of [[3, -1], [4, 1]]) {
     const x = e * (up ? 0.085 : 0.08);
     if (up) pieces.push(egg(S([x, 0.03, -0.045]), S([0.055, 0.03, 0.11]), { limb, k: 0.03 * H }));
     else {
       pieces.push(flesh([S([x, hip + 0.02, hz, 0.075, 0.085]), S([x, hip * 0.72, hz + 0.02, 0.045, 0.05]), S([x, hip * 0.52, hz + 0.05, thick, thick]), S([x, 0.05, hz + 0.0, thick * 0.9, thick * 0.9])], { limb, k: 0.04 * H }));
-      // Three toes to the front and one to the back.
-      for (const [a, b] of [[-0.07, -0.13], [0, -0.16], [0.07, -0.13], [0, 0.07]]) pieces.push(flesh([S([x, 0.03, hz, 0.02, 0.02]), S([x + a, 0.014, hz + b, 0.013, 0.012])], { limb, k: 0.015 * H, steps: 1 }));
+      // Three toes to the front and one to the back, which a rhea doesn't have.
+      for (const [a, b] of o.tall ? [[-0.05, -0.1], [0, -0.13], [0.05, -0.1]] : [[-0.07, -0.13], [0, -0.16], [0.07, -0.13], [0, 0.07]]) pieces.push(flesh([S([x, 0.03, hz, 0.02, 0.02]), S([x + a, 0.014, hz + b, 0.013, 0.012])], { limb, k: 0.015 * H, steps: 1 }));
     }
     // Wings lie against the sides. A penguin's hang down as flippers.
     pieces.push(up ? flesh([S([e * 0.15, 0.66, 0.0, 0.03, 0.05]), S([e * 0.2, 0.5, 0.01, 0.018, 0.055]), S([e * 0.215, 0.3, 0.03, 0.01, 0.03])], { limb: limb - 2, k: 0.02 * H }) : flesh([S([e * 0.13, 0.62, -0.08, 0.05, 0.09]), S([e * 0.155, 0.58, 0.08, 0.045, 0.11]), S([e * 0.09, 0.53, 0.3, 0.03, 0.05])], { k: 0.02 * H, core: true, taper: 0 }));
@@ -37,7 +38,7 @@ export function bird(o) {
   const pivots = { 1: [[0.66, 0]], 2: [[0.66, 0]], 3: up ? [[0.12, 0.02], [0.02, 0], [0.01, 0]] : [[hip, hz], [hip * 0.52, hz + 0.05], [0.05, hz]], 5: [B, P], 6: [up ? [0.12, 0.13] : [0.52, 0.28]], 7: [P] };
   pivots[4] = pivots[3];
   const joints = jointed(H, pivots, { tail: tail || 0.1, flipper: 0.3 });
-  const on = (a, b) => [P[0] + 0.045 + b, P[1] - 0.03 - a];
+  const on = (a, b) => [P[0] + 0.045 * q + b * q, P[1] - 0.03 * q - a * q];
   const paint = ({ x, y, z, n, limb, w, near }) => {
     const Y = y / H, Z = z / H, X = Math.abs(x) / H; let k;
     if (up) {
@@ -58,11 +59,11 @@ export function bird(o) {
     w.net([[1, 0], [0.75, 0.55], [0.12, 1]].map(([s, t]) => Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2; return S([Math.cos(a) * d * 0.55 * s, y + Math.sin(a) * d * s - t * hook - t * d * 0.25, z - l * t]); })), c.beak, 5);
     if (beak.shield) w.ball(S([0, y + 0.055, z + 0.01]), S([0.03, 0.045, 0.035]), c.beak, 5, 6, 4);
     for (const e of [-1, 1]) {
-      const [ey, ez] = on(0.045, 0.018); w.ball(S([e * 0.066, ey, ez]), S([0.012, 0.016, 0.016]), "#120d09", 5, thin ? 4 : 6, thin ? 2 : 4);
+      const [ey, ez] = on(0.045, 0.018), r = q < 1 ? 0.75 : 1; w.ball(S([e * 0.066 * q, ey, ez]), S([0.012 * r, 0.016 * r, 0.016 * r]), "#120d09", 5, thin ? 4 : 6, thin ? 2 : 4);
       if (o.crest) w.rod([[0.05, 0.035, 0.09, 0.006], [0.075, 0.045, 0.03, 0.011], [0.085, 0.03, -0.06, 0.009], [0.1, 0.0, -0.14, 0.002]].map(([a, b, f, r]) => { const [cy, cz] = on(f, b); return [...S([e * a, cy, cz]), r * H]; }), o.crest, 5, thin ? 3 : 5, thin ? 1 : 2);
     }
   };
-  return { pieces, wires, joints, paint, at: { H, S, on, P, B }, pivots, near: 2400, far: 300, span: 1.9, mid: 0.52, ahead: 0, cell: 0.72 };
+  return { pieces, wires, joints, paint, at: { H, S, on, P, B }, pivots, marks: o.marks, near: 2400, far: 300, span: 1.9, mid: 0.52, ahead: 0, cell: 0.72 };
 }
 
 /** A fur seal, propped up on its front flippers. */

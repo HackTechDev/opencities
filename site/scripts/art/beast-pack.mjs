@@ -16,9 +16,11 @@ export function graze({ 3: [hip], 5: [B, P], 7: [mouth] }, trunk) {
   }
   return best;
 }
-export function pack({ at, pivots, marks, trunk }, { near, far }) {
-  const { H } = at, all = [near, far], unit = Math.max(...all.flatMap((s) => s.position.map(Math.abs))) / 32767;
-  const about = { high: H, unit, legs: [1, 3].map((i) => round(pivots[i])), neck: round(pivots[5]), tail: round(pivots[6][0]), mouth: round(pivots[7][0]), graze: round(graze(pivots, trunk)), paws: Boolean(at.l?.paw), trunk: trunk?.long ?? 0, marks: marks ?? null, sizes: all.map((s) => [s.position.length / 3, s.index.length]) };
+/** What the file says about a body, besides its shape. A test compares it with every file, so none falls behind these scripts. */
+export const aboutOf = ({ at, pivots, marks, trunk }) => ({ legs: [1, 3].map((i) => round(pivots[i])), neck: round(pivots[5]), tail: round(pivots[6][0]), mouth: round(pivots[7][0]), graze: round(graze(pivots, trunk)), paws: Boolean(at.l?.paw), trunk: trunk?.long ?? 0, marks: marks ?? null });
+export function pack(animal, { near, far }) {
+  const { H } = animal.at, all = [near, far], unit = Math.max(...all.flatMap((s) => s.position.map(Math.abs))) / 32767;
+  const about = { high: H, unit, ...aboutOf(animal), sizes: all.map((s) => [s.position.length / 3, s.index.length]) };
   const head = Buffer.from(JSON.stringify(about)), padded = Buffer.concat([head, Buffer.alloc((4 - (head.length % 4)) % 4, 32)]), size = Buffer.alloc(4); size.writeUInt32LE(padded.length);
   const bytes = (a) => { const b = Buffer.from(a.buffer); return Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]); }, whole = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
   return Buffer.concat([size, padded, ...all.flatMap((s) => {

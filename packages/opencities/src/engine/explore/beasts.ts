@@ -248,7 +248,7 @@ export function beastsOf(scene: THREE.Scene, world: Pick<World, "ground" | "fits
   /** How much it walks, and how much it runs. */
   const paces = (h: Herd, b: Beast) => [clamp(b.speed / (h.way.walk * 0.6)), clamp((b.speed - h.way.walk * 1.6) / Math.max(0.5, h.way.run * 0.55 - h.way.walk * 1.6))];
 
-  const eye = new THREE.Vector3(), m = new Float32Array(16);
+  const eye = new THREE.Vector3(), m = new Float32Array(16), view = new THREE.Frustum(), seen = new THREE.Matrix4(), ball = new THREE.Sphere();
   const place = (into: ReturnType<typeof many>, b: Beast, up: number, wide: number, long: number, tall: number) => {
     const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
     // It stands upright on a slope, and its feet follow the ground.
@@ -257,6 +257,7 @@ export function beastsOf(scene: THREE.Scene, world: Pick<World, "ground" | "fits
   };
   const draw = (camera: THREE.Camera) => {
     eye.setFromMatrixPosition(camera.matrixWorld);
+    view.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     shadows.mesh.count = 0;
     for (const d of drawn.values()) d.near.mesh.count = d.far.mesh.count = 0;
     for (const h of herds) if (h.on) {
@@ -264,6 +265,9 @@ export function beastsOf(scene: THREE.Scene, world: Pick<World, "ground" | "fits
       for (const b of h.all) {
         const away = Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z);
         if (b.under >= 1 || away > d.seen * 1.35) continue;
+        // Only what is in view is drawn. The room around it is for a camera that turns fast.
+        ball.center.set(b.x, b.y + big * 0.7, b.z); ball.radius = 1 + big * 2 + away * 0.12;
+        if (!view.intersectsSphere(ball)) continue;
         const into = away < (small ? 12 : 18) + (small ? 10 : 20) * big && d.near.ready ? d.near : d.far, n = into.mesh.count, [walks, runs] = paces(h, b);
         if (!into.ready || n >= into.mesh.instanceMatrix.count) continue;
         place(into, b, -b.under * big * 1.2, b.size, b.size, b.size);

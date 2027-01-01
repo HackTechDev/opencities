@@ -100,5 +100,37 @@
   ],
   "private": [
     "w531911299"
+  ],
+  "animals": [
+    {
+      "kind": "tiger",
+      "source": "https://en.wikipedia.org/wiki/Bardiya_National_Park",
+      "checked": "2027-01-01"
+    },
+    {
+      "kind": "rhino",
+      "source": "https://en.wikipedia.org/wiki/Bardiya_National_Park",
+      "checked": "2027-01-01"
+    },
+    {
+      "kind": "elephant",
+      "source": "https://en.wikipedia.org/wiki/Bardiya_National_Park",
+      "checked": "2027-01-01"
+    },
+    {
+      "kind": "swamp-deer",
+      "source": "https://en.wikipedia.org/wiki/Bardiya_National_Park",
+      "checked": "2027-01-01"
+    },
+    {
+      "kind": "dhole",
+      "source": "https://www.keybiodiversityareas.org/site/factsheet/14324",
+      "checked": "2027-01-01"
+    },
+    {
+      "kind": "otter",
+      "source": "https://www.keybiodiversityareas.org/site/factsheet/14324",
+      "checked": "2027-01-01"
+    }
   ]
 }

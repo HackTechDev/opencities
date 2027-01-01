@@ -4,6 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
+import { gzipSync } from "node:zlib";
 import { cast } from "./beast-clay.mjs";
 import { KINDS } from "./beast-kinds.mjs";
 import { patterned } from "./beast-coats.mjs";
@@ -14,7 +15,7 @@ const root = new URL("../../../", import.meta.url).pathname;
 /** One animal: its file, or its pictures. */
 async function make(id, look) {
   const b = KINDS[id](), shapes = await cast({ ...b, cell: (b.at.H * (b.cell ?? 1)) / 72, near: b.near ?? 2600, far: b.far ?? 420 }), H = b.at.H, about = { near: shapes.near.index.length / 3, far: shapes.far.index.length / 3 };
-  if (!look) { const file = pack(b, shapes); writeFileSync(`${root}site/public/drive/beasts/${id}.bin`, file); return { id, about, bytes: file.length }; }
+  if (!look) { const file = gzipSync(pack(b, shapes), { level: 9 }); writeFileSync(`${root}site/public/drive/beasts/${id}.bin`, file); return { id, about, bytes: file.length }; }
   const shot = { span: H * (b.span ?? 2.5), mid: [0, H * (b.mid ?? 0.72), -H * (b.ahead ?? 0.12)], pattern: patterned(b), wide: 400, tall: 300 };
   return { id, about, name: `${id}, ${H} m high, ${about.near} and ${about.far} triangles`, pictures: await Promise.all([shoot(shapes.near, { ...shot, turn: Math.PI / 2, rise: 0.05 }), shoot(shapes.near, { ...shot, turn: Math.PI - 0.65 }), shoot(shapes.near, { ...shot, turn: 0.75 }), shoot(shapes.far, { ...shot, turn: Math.PI / 2, rise: 0.05 })]) };
 }

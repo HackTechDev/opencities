@@ -24,9 +24,9 @@ export function shapeIn(file: ArrayBuffer): Shape {
   });
   return { build, near, far };
 }
-/** Asks for an animal's file. */
+/** Asks for an animal's file. It is compressed already, like the pedestrians' file, so it is small on every server. */
 export async function shapeFrom(url: string, signal?: AbortSignal) {
   const r = await fetch(url, { signal });
-  if (!r.ok) throw new Error(`${url} answered ${r.status}`);
-  return shapeIn(await r.arrayBuffer());
+  if (!r.ok || !r.body) throw new Error(`${url} answered ${r.status}`);
+  return shapeIn(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 }

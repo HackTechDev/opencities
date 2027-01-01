@@ -437,7 +437,17 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
   let animals: ReturnType<typeof wildlifeOf> | undefined, wild = true;
   if (wildlife) void import("./wildlife.ts").then(({ animalsOf, wildlifeOf }) => { const here = animalsOf(id); if (here && !closed()) animals = wildlifeOf(stage, world, net, things, surface, wildlife, city.closeUp.small, here, { tall: (x, z) => meadow?.tall(x, z) ?? 0, stem: (x, z, far) => meadow?.stem(x, z, far) ?? null }, (x, z) => { let up = 0; for (const tall of city.closeUp.turf) up = Math.max(up, tall(x, z)); return up; }, { where: center && { country: id.split("/")[0], region, lat: center[0], lon: center[1] }, day: city.day }, power ? (x, z, far) => lines?.wires(x, z, far) ?? [] : undefined); }).catch((e) => { if (!closed()) console.warn("Wildlife:", e); });
   let herds: ReturnType<typeof beastsOf> | undefined;
-  if (wildlife && beasts) void import("./beasts.ts").then(({ beastsOf }) => { if (!closed()) herds = beastsOf(stage, world, net, things, surface, wildlife, reach, city.closeUp.small, beasts.kinds, beasts.folder); }).catch((e) => { if (!closed()) console.warn("Wild animals:", e); });
+  /** The wild animals of a national park. Like the simulated people, nothing about them is loaded until they are wanted, and switching them off frees them. */
+  let roused: AbortController | null = null;
+  const rouse = async (on: boolean) => {
+    roused?.abort(); roused = null; herds?.dispose(); herds = undefined;
+    if (!on || !wildlife || !beasts || closed()) return;
+    const { signal } = roused = new AbortController();
+    try {
+      const { beastsOf } = await import("./beasts.ts");
+      if (!signal.aborted) herds = beastsOf(stage, world, net, things, surface, wildlife, reach, city.closeUp.small, beasts.kinds, beasts.folder);
+    } catch (e) { if (!signal.aborted) console.warn("Wild animals:", e); }
+  };
   let names: ReturnType<typeof streetSigns> | undefined;
   if (signs) void Promise.all([import("./street-signs.ts"), signs(), paths]).then(([{ streetSigns }, f, paths]) => {
     if (!closed() && ((!plated && f.corners.length) || f.stations?.length)) names = streetSigns(stage, walls, net, things, plated ? { ...f, corners: [] } : f, spot, surface, city.closeUp.small, fonts, paths,
@@ -696,7 +706,7 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
     /** Puts simulated people on the streets, from the file at this address, or takes them away with null. They are scenery, and nobody else sees them. */
     people,
     /** Shows the birds and the other animals, as from the start, or takes them away. */
-    animals(on: boolean) { wild = on; if (!on) { animals?.clear(); herds?.clear(); } },
+    animals(on: boolean) { wild = on; if (!on) { animals?.clear(); void rouse(false); } },
     get named() { return named; },
     /** An emoji over someone's head, or over this person's own. */
     say(emoji: string, id?: string) { if (id === undefined) bubble.say(emoji); else others?.say(id, emoji); },
@@ -963,7 +973,7 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
       fenced?.follow(at.x, at.z, contact);
       names?.follow(renderer, at.x, at.z, contact);
       items?.follow(at.x, at.z, contact);
-      if (wild && ready()) { animals?.follow(dt, at, swift, camera, others?.around(130)); herds?.follow(dt, at, swift, camera, others?.around(130)); }
+      if (wild && ready()) { animals?.follow(dt, at, swift, camera, others?.around(130)); if (beasts && !roused) void rouse(true); herds?.follow(dt, at, swift, camera, others?.around(130)); }
       lens = camera;
       const coupe = driving && !car!.seat;
       if (!driving) city.tunnels.own = null;
@@ -1064,7 +1074,7 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
       bubble.step(dt, head, eye);
       return aim;
     },
-    leave() { if (gone) return; finish(false); gone = true; moving++; asked++; void people(null); city.obey(null); others?.dispose(); bubble.dispose(); label.dispose(); skis?.snow.dispose(); lamp.off(); avatar.dispose(); car?.dispose(); leaves.dispose(); fronts.dispose(); streets.dispose(); raised?.dispose(); garden?.dispose(); meadow?.dispose(); climbs?.dispose(); fenced?.dispose(); trim.dispose(); homes?.dispose(); posts.dispose(); glints.dispose(); shops?.dispose(); plates?.dispose(); mail?.dispose(); lines?.dispose(); names?.dispose(); items?.dispose(); animals?.dispose(); herds?.dispose(); stage.removeFromParent(); },
+    leave() { if (gone) return; finish(false); gone = true; moving++; asked++; void people(null); city.obey(null); others?.dispose(); bubble.dispose(); label.dispose(); skis?.snow.dispose(); lamp.off(); avatar.dispose(); car?.dispose(); leaves.dispose(); fronts.dispose(); streets.dispose(); raised?.dispose(); garden?.dispose(); meadow?.dispose(); climbs?.dispose(); fenced?.dispose(); trim.dispose(); homes?.dispose(); posts.dispose(); glints.dispose(); shops?.dispose(); plates?.dispose(); mail?.dispose(); lines?.dispose(); names?.dispose(); items?.dispose(); animals?.dispose(); void rouse(false); stage.removeFromParent(); },
   };
   await Promise.all([stage.settled(), cars]);
   // The first picture had to lay all of this at once, which froze the page. So it lies there before, one part at a time.

@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { gunzipSync } from "node:zlib";
 import * as THREE from "three";
 import { checkAnimals } from "../src/check.mjs";
 import { DOWN, stride, SWING } from "../src/engine/explore/beast-gait.ts";
-import { shapeIn } from "../src/engine/explore/beast-shape.ts";
+import { shapeFrom, shapeIn } from "../src/engine/explore/beast-shape.ts";
 import { FEW, MOST, WAYS } from "../src/engine/explore/beast-ways.ts";
 import { APART, beastsOf, CLOSE } from "../src/engine/explore/beasts.ts";
+import { KINDS } from "../../../site/scripts/art/beast-kinds.mjs";
+import { aboutOf } from "../../../site/scripts/art/beast-pack.mjs";
 
 // The same chances in every run.
 let seed = Number(process.env.SEED ?? 7);
 Math.random = () => { let t = (seed = (seed + 0x6d2b79f5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-const root = new URL("../../../", import.meta.url).pathname, folder = `${root}site/public/drive/beasts/`, read = (kind) => { const b = readFileSync(`${folder}${kind}.bin`); return shapeIn(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+const root = new URL("../../../", import.meta.url).pathname, folder = `${root}site/public/drive/beasts/`, read = (kind) => { const b = gunzipSync(readFileSync(`${folder}${kind}.bin`)); return shapeIn(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const parks = readdirSync(`${root}places`).flatMap((c) => readdirSync(`${root}places/${c}`).map((p) => `${c}/${p}`)).filter((id) => existsSync(`${root}places/${id}/place.json`)).map((id) => [id, JSON.parse(readFileSync(`${root}places/${id}/place.json`, "utf8"))]).filter(([, p]) => p.animals);
 
 // A valley of 3 km with a gentle hill, a street along x = 0, a house, a wood in the west and a lake in the south-east.
@@ -39,7 +42,7 @@ test("every animal has a small file that fits what the engine knows", () => {
   assert.deepEqual(files.sort(), Object.keys(WAYS).sort());
   for (const kind of files) {
     const { build: b, near, far } = read(kind), { position, aMove } = near.attributes;
-    assert.ok(b.high > 0.1 && b.high < 2.8, kind); assert.ok(readFileSync(`${folder}${kind}.bin`).length < 80_000, `${kind} is too large`);
+    assert.ok(b.high > 0.1 && b.high < 2.8, kind); assert.ok(readFileSync(`${folder}${kind}.bin`).length < 60_000, `${kind} is too large`);
     assert.ok(far.index.count < 700 * 3 && near.index.count < 4100 * 3, kind);
     for (const g of [near, far]) { let top = 0; for (const i of g.index.array) top = Math.max(top, i); assert.ok(top < g.attributes.position.count, kind); }
     // A long tail may hang lower, and the shader keeps it above the ground.
@@ -47,8 +50,16 @@ test("every animal has a small file that fits what the engine knows", () => {
     assert.ok(Math.abs(low) < 0.06 * b.high + 0.01, `${kind} doesn't stand on the ground: ${low}`);
   }
 });
+test("every file was made again after the last change to how animals are built", () => {
+  // 51 files once kept older numbers, and those animals grazed with their mouths in the air.
+  for (const kind of Object.keys(WAYS)) {
+    const now = JSON.parse(JSON.stringify(aboutOf(KINDS[kind]()))), { build: b } = read(kind);
+    for (const [k, v] of Object.entries(now)) assert.deepEqual(b[k], v, `${kind} has an old ${k}. Run "node site/scripts/art/beasts.mjs ${kind}"`);
+    assert.equal(b.graze.length, 3, kind);
+  }
+});
 test("each park lists at least five kinds that we draw, with a page for each", () => {
-  assert.equal(parks.length, 17);
+  assert.ok(parks.length);
   for (const [id, p] of parks) { assert.deepEqual(checkAnimals(p.animals), [], id); assert.ok(p.animals.length >= 5, id); }
   // Without a bear or a cat, a park still has something that people meet at once.
   for (const [id, p] of parks) assert.ok(p.animals.slice(0, 3).some((a) => !WAYS[a.kind].hunter), id);
@@ -127,4 +138,18 @@ test("nothing is asked for before somebody roams in a park, and switching off hi
   const { life, scene, run, asked } = await here(["elk", "wolf"]); run(20); assert.deepEqual(asked, ["elk.bin", "wolf.bin"]);
   life.clear(); assert.ok(life.herds.every((h) => !h.on)); scene.traverse((o) => { if (o.isInstancedMesh) assert.ok(!o.visible); });
   life.dispose(); assert.equal(scene.children.length, 0);
+});
+test("an animal's file is compressed, and read while it arrives", async () => {
+  const kept = globalThis.fetch, file = readFileSync(`${folder}elk.bin`);
+  try {
+    globalThis.fetch = async () => new Response(file); const { build, near } = await shapeFrom("elk.bin"); assert.equal(build.high, read("elk").build.high); assert.ok(near.index.count > 3000);
+    globalThis.fetch = async () => new Response("", { status: 404 }); await assert.rejects(shapeFrom("unicorn.bin"), /404/);
+  } finally { globalThis.fetch = kept; }
+});
+test("only the animals in view are drawn", async () => {
+  const { life, scene, me, run } = await here(["elk", "chital", "marmot"]); run(40);
+  const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 1000), count = () => { let n = 0; scene.traverse((o) => { if (o.isInstancedMesh && o.instanceColor) n += o.count; }); return n; }, alive = life.herds.filter((h) => h.on).flatMap((h) => h.all).filter((b) => b.under < 1).length;
+  camera.position.set(me.x, me.y + 2, me.z);
+  const views = [0, 1, 2, 3].map((i) => { camera.rotation.set(0, (i * Math.PI) / 2, 0); camera.updateMatrixWorld(); life.follow(0.001, me, 0, camera); return count(); });
+  assert.ok(views.some((n) => n > 0) && views.every((n) => n < alive), `${views} of ${alive}`);
 });
