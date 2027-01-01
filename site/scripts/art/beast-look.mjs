@@ -1,12 +1,12 @@
 // Draws pictures of the animals without a browser or a graphics card, to judge their shape.
 import sharp from "sharp";
-/** One picture: the shape from a side, in plain daylight. `turn` is where the camera stands, and `bend` moves the corners. */
-export function shoot(shape, { wide = 420, tall = 320, turn = 0.6, rise = 0.12, span, mid, bend = (p) => p, pattern }) {
+/** One picture: the shape from a side, in plain daylight. `turn` is where the camera stands. */
+export function shoot(shape, { wide = 420, tall = 320, turn = 0.6, rise = 0.12, span, mid, pattern }) {
   const S = 2, W = wide * S, T = tall * S, depth = new Float32Array(W * T).fill(1e9), out = Buffer.alloc(W * T * 3), c = Math.cos(turn), s = Math.sin(turn), cr = Math.cos(rise), sr = Math.sin(rise), sun = [0.45, 0.75, -0.48];
   for (let i = 0; i < W * T; i++) { const v = 214 - 46 * (Math.floor(i / W) / T); out[i * 3] = v; out[i * 3 + 1] = v + 2; out[i * 3 + 2] = v - 4; }
   const k = W / span, n = shape.position.length / 3, P = [], N = [];
   for (let i = 0; i < n; i++) {
-    const { p, q } = bend.length > 1 ? bend(shape, i) : { p: shape.position.slice(i * 3, i * 3 + 3), q: shape.normal.slice(i * 3, i * 3 + 3) }, x = p[0], y = p[1] - mid[1], z = p[2] - mid[2], a = x * c - z * s, b = x * s + z * c, yy = y * cr - b * sr, zz = y * sr + b * cr;
+    const p = shape.position.slice(i * 3, i * 3 + 3), q = shape.normal.slice(i * 3, i * 3 + 3), x = p[0], y = p[1] - mid[1], z = p[2] - mid[2], a = x * c - z * s, b = x * s + z * c, yy = y * cr - b * sr, zz = y * sr + b * cr;
     P.push([W / 2 + a * k, T / 2 - yy * k, -zz]); N.push(q);
   }
   const { index } = shape;

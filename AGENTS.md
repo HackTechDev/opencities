@@ -365,9 +365,9 @@ People who roam in a national park meet its best-known wild animals: elk in Banf
 - **Only animals that people can find:** at least 0.4 m high at the shoulder, or longer than a person, such as a water monitor. Squirrels and marmots vanish in the grass.
 - **`kind`** is one of those in `WAYS` in `engine/explore/beast-ways.ts`. It also holds how each one lives: in herds, packs or alone, when it is awake, and how near somebody may come. These are typical numbers, not counts from one park, so never call them that.
 - **Nobody hunts.** Hunters keep away from the other animals, and every animal keeps away from houses and streets.
-- **A few come to the water, and the rest stay where they graze.** At most one group in four drinks at a lake or river at a time, then it goes back and others get their turn. This comes from the map's own water, so there is nothing to list.
+- **A few come to the water, and the rest stay where they graze.** At most one group in four drinks at a lake or river at a time, or just one when few are out, then it goes back and others get their turn. This comes from the map's own water, so there is nothing to list.
 - **At most 100 animals are out at a time,** and fewer on a phone. They stay around the visitor, who sees their own. The "Wildlife" switch hides them, and a city loads none of it.
-- **To add a kind,** describe its body in `site/scripts/art/beast-kinds.mjs` from openly licensed photos and the sizes in a source, give it a line in `WAYS`, and run `node site/scripts/art/beasts.mjs elk --look` with its name. Look at the picture in `.cache/beasts`, then run it without `--look` to make its file. We draw every animal ourselves, so nothing is downloaded.
+- **To add a kind,** describe its body in `site/scripts/art/beast-kinds.mjs`, with a height from a source, or say there that it is estimated. If you use a photo, it must be openly licensed, and you name it there too. Give it a line in `WAYS`, and run `node site/scripts/art/beasts.mjs elk --look` with its name. Look at the picture in `.cache/beasts`, then run it without `--look` to make its file. We draw every animal ourselves, so nothing is downloaded.
 
 ## Tracks and trains
 

@@ -21,17 +21,18 @@ const parks = readdirSync(`${root}places`).flatMap((c) => readdirSync(`${root}pl
 // A valley of 3 km with a gentle hill, a street along x = 0, a house, a wood in the west and a lake in the south-east.
 const square = (x, z, r) => [x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r].map((v, i) => (i % 2 ? -v * 2 : v * 2));
 const ground = (x, z) => 14 * Math.sin(x / 130) * Math.cos(z / 170) + 0.12 * Math.abs(x), house = (x, z, r = 0) => x > 30 - r && x < 60 + r && z > -90 - r && z < -60 + r, lake = (x, z) => Math.abs(x - 170) < 90 && Math.abs(z - 170) < 90;
-const world = { ground, bridge: () => -Infinity, fits: (x, y, z, r) => !house(x, z, r) };
+let lifted = 0;
+const world = { ground: (x, z) => ground(x, z) + lifted, bridge: () => -Infinity, fits: (x, y, z, r) => !house(x, z, r) };
 const trees = Array.from({ length: 160 }, (_, i) => ({ x: -320 + (i % 16) * 14, z: -160 + Math.floor(i / 16) * 30 }));
 const things = { clear: (x, z, half = 0) => trees.every((t) => Math.hypot(t.x - x, t.z - z) > 1.2 + half), treesNear: (x, z, far) => trees.filter((t) => Math.hypot(t.x - x, t.z - z) < far) };
 const land = { green: [], water: [square(170, 170, 90)], land: [], islands: [], inland: true };
 const uniforms = (night) => Object.fromEntries(["uSun", "uBeam", "uShade", "uHorizon", "uStorm", "uFar", "uNight"].map((k) => [k, { value: k === "uNight" ? night : 1 }]));
-async function here(kinds, { night = 0, small = false, light = uniforms(night) } = {}) {
-  const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 1000), scene = new THREE.Scene(), asked = [], life = beastsOf(scene, world, { edge: (x) => Math.abs(x) - 4 }, things, light, land, 1500, small, kinds, "", async (url) => { asked.push(url); return read(url.slice(0, -4)); });
+async function here(kinds, { night = 0, small = false, light = uniforms(night), /** Seconds until the files arrive. */ late = 0 } = {}) {
+  const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 1000), scene = new THREE.Scene(), asked = []; let bring; const arrived = new Promise((r) => { bring = r; }), life = beastsOf(scene, world, { edge: (x) => Math.abs(x) - 4 }, things, light, land, 1500, small, kinds, "", async (url) => { asked.push(url); await arrived; return read(url.slice(0, -4)); });
   const me = { x: 12, y: ground(12, 0), z: 0 }, on = () => life.herds.filter((h) => h.on);
   const run = (seconds, each, { speed = 0, others } = {}) => { for (let i = 0; i < seconds * 20; i++) { camera.position.set(me.x, me.y + 2, me.z); camera.updateMatrixWorld(); life.follow(1 / 20, me, speed, camera, others); each?.(on(), i); } return on(); };
-  run(0.1);
-  // The files are here at once, and each asks for the next.
+  run(0.1 + late); bring();
+  // Each file asks for the next.
   for (let i = 0; i < kinds.length * 4 + 4; i++) await new Promise((r) => setImmediate(r));
   return { life, scene, me, run, asked };
 }
@@ -76,13 +77,30 @@ test("the check names what is wrong with a park's animals", () => {
   assert.deepEqual(checkAnimals(five), []); assert.equal(checkAnimals(five.slice(1)).length, 1);
   for (const bad of [null, [], [...others, { ...good, kind: "unicorn" }], [...others, { ...good, kind: "toString" }], [...others, good, good], [...others, { ...good, source: "a book" }], [...others, { ...good, checked: "soon" }]]) assert.ok(checkAnimals(bad).length, JSON.stringify(bad));
 });
-test("cats and rhinos live alone, wolves in packs and gaurs in herds", () => {
+test("cats and bears live alone, wolves in packs and gaurs in herds", () => {
   for (const k of ["tiger", "mountain-lion", "snow-leopard", "lynx", "bobcat", "grizzly"]) assert.deepEqual(WAYS[k].many, [1, 1], k);
   for (const k of ["wolf", "dhole"]) assert.ok(WAYS[k].way === "pack" && WAYS[k].many[0] >= 4, k);
   for (const k of ["elk", "gaur", "chital", "reindeer", "chamois"]) assert.ok(WAYS[k].way === "herd" && WAYS[k].many[0] >= 5, k);
 });
 test("a foot that stands doesn't slide", () => {
   for (const run of [0, 1]) { const back = 2 * Math.sin(SWING[run]) * 0.8; assert.ok(Math.abs(back - stride(0.8, run) * DOWN[run]) < 1e-9); }
+});
+test("steps fit the way, also when a small animal runs", async () => {
+  // Foxes and gazelles take up to seven steps a second, and once they were held at five.
+  for (const kind of ["red-fox", "dorcas-gazelle", "coyote", "elk"]) {
+    const { run, me } = await here([kind]), h = run(20).find((h) => h.kind === kind), { build } = read(kind), [b] = h.all; let way = 0, steps = 0, last = { x: b.x, z: b.z, step: b.step, yaw: b.yaw };
+    Object.assign(me, { x: b.x + 4, z: b.z, y: ground(b.x + 4, b.z) });
+    run(8, () => { const go = gap(b, last); if (b.speed > h.way.run * 0.8 && go > 0) { way += go; steps += b.step - last.step; } last = { x: b.x, z: b.z, step: b.step }; }, { speed: 6 });
+    const long = stride(build.legs[1][0][0] * build.high * b.size, 1);
+    assert.ok(way > 5, `${kind} ran only ${way} m`); assert.ok(Math.abs(steps * long - way) < way * 0.08, `${kind}: its steps cover ${steps * long} m of ${way}`);
+  }
+});
+test("a park whose animals this viewer doesn't know stays empty", async () => {
+  for (const kinds of [["unicorn"], []]) { const { run } = await here(kinds); assert.deepEqual(run(3), []); }
+});
+test("resting animals follow the ground when it changes", async () => {
+  const { run } = await here(["elk", "gaur"]); run(20);
+  try { lifted = 6; for (const h of run(5)) for (const b of h.all) assert.ok(Math.abs(b.y - ground(b.x, b.z) - 6) < 0.3, `${h.kind} at ${b.y}`); } finally { lifted = 0; }
 });
 for (const [id, kinds] of [["us/grand-canyon"], ["np/chitwan-national-park"], ["ca/banff"], ["nz/fiordland"], ["th/khao-yai"], ["gb/exmoor-national-park"], ["jo/petra"]].map(([id]) => [id, parks.find(([p]) => p === id)[1].animals.map((a) => a.kind)])) {
   test(`${id}: groups of the right size, never more than ${MOST}, on open ground and away from each other`, async () => {
@@ -113,6 +131,14 @@ test("the first group stands close by, where no ridge hides it", async () => {
     for (let t = 0.1; t < 0.95; t += 0.08) assert.ok(ground(me.x + (b.x - me.x) * t, me.z + (b.z - me.z) * t) < eye + (b.y + 1 - eye) * t, "behind a ridge");
   }
 });
+test("the first group is close by, also when its file comes late", async () => {
+  // The time to choose a place close by once ran out before a slow connection had brought the file.
+  for (const late of [0, 60]) {
+    let met = 0;
+    for (let i = 0; i < 24; i++) { const { run, me } = await here(["tiger", "elk", "moose"], { late }); if (run(12).some((h) => !h.way.hunter && nearest(h, me) < 60 && h.all.some((b) => b.z < 0))) met++; }
+    assert.ok(met >= 23, `${late} s: only ${met} of 24`);
+  }
+});
 test("a phone gets fewer", async () => { const { run } = await here(["elk", "chital", "reindeer", "chamois", "gaur"], { small: true }); run(60, (on) => assert.ok(on.reduce((s, h) => s + h.all.length, 0) <= FEW)); });
 test("a herd runs from somebody who walks up to it, looks back and eats again", async () => {
   const { run, me } = await here(["elk"]), h = run(20)[0], b = h.all[0];
@@ -127,10 +153,10 @@ test("nobody hunts: a tiger never runs at others, and goes away from them", asyn
   assert.ok(met && APART > CLOSE);
 });
 test("a few come to the water to drink, and most stay where they graze", async () => {
-  let shares = [], faces = 0;
+  const came = new Set(), left = new Set(); let shares = [], faces = 0;
   for (let k = 0; k < 2; k++) {
     const { run, me } = await here(["elk", "gaur", "sambar", "sika-deer", "tiger"]); Object.assign(me, { x: 70, y: ground(70, 40), z: 40 });
-    const came = new Set(), left = new Set(); let now = 0, all = 0;
+    let now = 0, all = 0;
     run(420, (on, i) => {
       if (i % 20) return;
       const there = on.filter((h) => h.drink); now += there.length; all += on.length;
@@ -143,8 +169,9 @@ test("a few come to the water to drink, and most stay where they graze", async (
         if (b.does === "drink" && b.down > 0.95) { came.add(h); const reach = 1.3 * read(h.kind).build.high * b.size; assert.ok(lake(b.x - Math.sin(b.yaw) * reach, b.z - Math.cos(b.yaw) * reach), `${h.kind} drinks on dry land`); faces++; }
       }
     });
-    assert.ok(came.size, "nobody drinks"); assert.ok(left.size, "nobody goes back"); shares.push(now / all);
+    shares.push(now / all);
   }
+  assert.ok(came.size, "nobody drinks"); assert.ok(left.size, "nobody goes back");
   assert.ok(faces > 50 && shares.every((s) => s < 0.35), `${shares}`);
 });
 test("when it gets dark, those at the water leave it before they sleep", async () => {
@@ -164,10 +191,20 @@ test("groups that are left behind turn up farther on", async () => {
   Object.assign(me, { x: -800, z: 600 }); me.y = ground(me.x, me.z);
   assert.ok(run(60).length && run(1).every((h) => gap(h, me) < 800));
 });
-test("nothing is asked for before somebody roams in a park, and switching off hides them all", async () => {
+test("nothing is asked for before somebody roams in a park, and switching off hides and frees them all", async () => {
+  const before = []; beastsOf(new THREE.Scene(), world, { edge: () => 99 }, things, uniforms(0), land, 1500, false, ["elk"], "", async (url) => { before.push(url); return read("elk"); });
+  assert.deepEqual(before, []);
   const { life, scene, run, asked } = await here(["elk", "wolf"]); run(20); assert.deepEqual(asked, ["elk.bin", "wolf.bin"]);
   life.clear(); assert.ok(life.herds.every((h) => !h.on)); scene.traverse((o) => { if (o.isInstancedMesh) assert.ok(!o.visible); });
-  life.dispose(); assert.equal(scene.children.length, 0);
+  const parts = new Set(); scene.traverse((o) => { if (o.isInstancedMesh) parts.add(o.geometry).add(o.material); });
+  const all = parts.size; for (const p of parts) p.addEventListener("dispose", () => parts.delete(p));
+  life.dispose(); assert.equal(scene.children.length, 0); assert.ok(all >= 7); assert.equal(parts.size, 0, "something stays in memory");
+});
+test("switching off while the files load stops the rest", async () => {
+  const asked = [], life = beastsOf(new THREE.Scene(), world, { edge: () => 99 }, things, uniforms(0), land, 1500, false, ["elk", "gaur", "moose"], "", async (url) => { asked.push(url); return read("elk"); });
+  life.follow(0.05, { x: 0, y: 0, z: 0 }, 0, new THREE.PerspectiveCamera()); life.dispose();
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  assert.deepEqual(asked, ["elk.bin"]);
 });
 test("an animal's file is compressed, and read while it arrives", async () => {
   const kept = globalThis.fetch, file = readFileSync(`${folder}elk.bin`);

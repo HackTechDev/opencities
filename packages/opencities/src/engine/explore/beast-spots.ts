@@ -5,7 +5,7 @@ import type { Roads } from "./roads.ts";
 import type { Way } from "./beast-ways.ts";
 
 /** Meters that animals keep from the edge of a street or a path. */
-export const VERGE = 2;
+const VERGE = 2;
 /** Finds real spots for wild animals: on the ground, off the streets, and out of houses, water and trees. */
 export function spotsOf(world: Pick<World, "ground" | "fits" | "bridge">, roads: Pick<Roads, "edge">, things: Pick<Things, "clear" | "treesNear">, land: Land, /** Meters from the middle of the map to its edge. */ reach: number) {
   const coastal = !land.inland && land.land.length > 0, water = areas(), shore = areas(), islands = areas();

@@ -34,7 +34,7 @@ export const TURNS = 4;
 /** From this many meters over the ground, nobody can see them well. */
 const ALOFT = 420;
 /** Meters from which an animal of this height is seen. */
-export const sight = (high: number, small: boolean) => clamp(110 + 260 * high, 130, small ? 340 : 560);
+const sight = (high: number, small: boolean) => clamp(110 + 260 * high, 130, small ? 340 : 560);
 
 /** Many of one kind, drawn at once. */
 function many(scene: THREE.Scene, geometry: THREE.BufferGeometry, material: THREE.Material, most: number) {
@@ -64,9 +64,9 @@ export function beastsOf(scene: THREE.Scene, world: Pick<World, "ground" | "fits
   const greeter = known.find((k) => !WAYS[k].hunter), order = [...known].sort((a, b) => Number(b === greeter) - Number(a === greeter) || Number(Boolean(WAYS[b].hunter)) - Number(Boolean(WAYS[a].hunter)));
   const herds: Herd[] = [...order, ...known.filter((k) => WAYS[k].many[1] > 2 && !WAYS[k].hunter), ...known.filter((k) => !WAYS[k].hunter)].map((kind) => ({ kind, way: WAYS[kind], on: false, x: 0, z: 0, all: [], mood: "calm", until: 0, trail: [], from: { x: 0, z: 0 }, check: Math.random(), guard: 0, drink: null, thirst: 0 }));
   let read = false, asked = 0, waits = 0, tick = 0, met = false;
-  /** The files come one after another, so nobody waits for them. */
+  /** The files come one after another, so nobody waits for them. That of the first group comes first. */
   const next = () => {
-    const kind = known[asked++];
+    const kind = order[asked++];
     if (!kind) return;
     load(`${folder}${kind}.bin`, stop.signal).then((shape) => {
       if (stop.signal.aborted) return;
@@ -294,7 +294,7 @@ export function beastsOf(scene: THREE.Scene, world: Pick<World, "ground" | "fits
     b.x = x; b.z = z; b.y = world.ground(x, z);
     if (!i && h.mood !== "calm" && h.way.way === "pack") { const last = h.trail[h.trail.length - 1]; if (!last || far(last, b) > 0.5) h.trail.push({ x: b.x, z: b.z }); }
     const { legs } = drawn.get(h.kind)!.shape.build, [walks, runs] = paces(h, b);
-    b.step += Math.min(5 * dt, go / (stride(legs[1][0][0] * big * b.size, runs) * Math.max(0.35, walks)));
+    b.step += Math.min(7.5 * dt, go / (stride(legs[1][0][0] * big * b.size, runs) * Math.max(0.35, walks)));
   };
   /** How much it walks, and how much it runs. */
   const paces = (h: Herd, b: Beast) => [clamp(b.speed / (h.way.walk * 0.6)), clamp((b.speed - h.way.walk * 1.6) / Math.max(0.5, h.way.run * 0.55 - h.way.walk * 1.6))];
@@ -340,6 +340,8 @@ export function beastsOf(scene: THREE.Scene, world: Pick<World, "ground" | "fits
       if (!read) { read = spots.read(2); return; }
       if (at.y - world.ground(at.x, at.z) > ALOFT) return clear();
       const time = Math.min(dt, 0.1), scares: Scare[] = [{ ...at, speed }, ...(others ?? [])];
+      // The start is when the first file is here, also on a slow connection. A viewer that is older than a place may know none of its animals.
+      if (!drawn.size) return;
       tick++;
       if (tick < 40 || tick % 10 === 0) seek(at);
       // One new group at a time, once it is known where the water is. Those that come at the start may stand in view.
@@ -348,8 +350,8 @@ export function beastsOf(scene: THREE.Scene, world: Pick<World, "ground" | "fits
         // Every kind gets its chance before the first one comes twice.
         if (!h.on && drawn.has(h.kind) && (i < known.length || waits > herds.length * 14)) arrive(h, at, camera, tick < 900);
         else if (h.on && (far(h, at) > drawn.get(h.kind)!.seen * 1.3 || (h.all.length < 2 && h.way.many[0] > 2))) { h.on = false; h.drink = null; }
-        // A house or a street that came later may be where one stands.
-        else if (h.on && h.mood === "calm") { const b = h.all[Math.floor(Math.random() * h.all.length)]; if (b.speed < 0.01 && !world.fits(b.x, b.y, b.z, 0.2, 1)) h.all = h.all.filter((o) => o !== b); if (!h.all.length) { h.on = false; h.drink = null; } }
+        // A house or a street that came later may be where one stands, and the ground may have changed.
+        else if (h.on && h.mood === "calm") { for (const b of h.all) b.y = world.ground(b.x, b.z); const b = h.all[Math.floor(Math.random() * h.all.length)]; if (b.speed < 0.01 && !world.fits(b.x, b.y, b.z, 0.2, 1)) h.all = h.all.filter((o) => o !== b); if (!h.all.length) { h.on = false; h.drink = null; } }
       }
       herds.forEach((h, i) => {
         if (!h.on) return;

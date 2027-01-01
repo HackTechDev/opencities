@@ -3,7 +3,6 @@ const fract = (v) => v - Math.floor(v), hash = (x, y) => fract(Math.sin(x * 12.9
 const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
 /** The nearest of some scattered spots: how far it is, and a number of its own. */
 const cell = (x, y) => { let best = 9, id = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const i = Math.floor(x) + a, j = Math.floor(y) + b, d = Math.hypot(x - i - 0.25 - 0.5 * hash(i, j), y - j - 0.25 - 0.5 * hash(j, i + 7)); if (d < best) { best = d; id = hash(i + 3, j + 5); } } return [best, id]; };
-export const MARKS = { none: 0, stripes: 1, rosettes: 2, spots: 3, flecks: 4 };
 /** `marks` has a kind, how many there are to a height, how strong they are, their color, and from where to where on the body they reach. */
 export function patterned({ marks, at: { H } }) {
   return (c, [x, y, z], n) => {
