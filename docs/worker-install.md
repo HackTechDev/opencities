@@ -6,6 +6,10 @@ commands from its root, in Terminal on a plugged-in Apple silicon Mac with
 with write access to this repository. Keep that session open. Join supplies
 Node and asks for administrator permission. No inbound access is needed.
 
+The checksum proves the staged programs match the bundle made in the
+administrator's checkout, not that GitHub published it. Join trusts that
+checkout and session until attested releases replace local packaging.
+
 ```sh
 bash site/scripts/mini/worker.sh preflight
 bash site/scripts/mini/worker.sh join cedar
@@ -21,6 +25,13 @@ waits for the current turn and keeps the files. Join again to resume.
 The operator can list additional busy processes in
 `/Library/OpenCitiesSpeed/state/quiet-processes`, one exact executable name
 per line. These supplement the ordinary job and CPU checks.
+
+`Paused: less than 8 GB free` means `polling: false` and `lowDisk: true`
+on the volume holding `/Library/OpenCitiesSpeed`. Let hand-run jobs finish,
+move your own unneeded downloads or completed job archives off that volume,
+then check `df -h /Library/OpenCitiesSpeed`. Leave the worker's state, lock
+and backup alone. The timer checks again next turn. On battery, reconnect
+AC power. If the lock says `unknown`, check status as the operator.
 
 ## Upgrade or roll back
 
@@ -43,7 +54,8 @@ per line. These supplement the ordinary job and CPU checks.
    As the operator, verify status, `ocspeed`, reference `true`, the ten-minute
    timer and the next turn. Only this Mac should poll or write daily history.
 3. If the check fails, inspect `/Library/OpenCitiesSpeed/log.txt` locally.
-   Run `bash site/scripts/mini/worker.sh rollback` to restore the first saved
+   Run `bash site/scripts/mini/worker.sh rollback OPERATOR` (omit `OPERATOR`
+   only when administering your own install) to restore the first saved
    programs and timer without reverting results. An explicit leave stays
    offline. A legacy restore uses the old dependencies and power rules:
    keep it plugged in. Check status again. Never remove a busy lock.

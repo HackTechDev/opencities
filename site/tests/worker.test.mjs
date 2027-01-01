@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { checkAsset, drift, identity, installation, timerStatus } from "../scripts/mini/worker.mjs";
+import { checkAsset, drift, identity, installation, lockStatus, pollStatus, timerStatus } from "../scripts/mini/worker.mjs";
 import { tool } from "../scripts/mini/github.mjs";
 import { bundle, sha256 } from "../scripts/mini/bundle.mjs";
 import { another, recordTurn, retry } from "../scripts/mini/fetch.mjs";
@@ -19,6 +19,122 @@ const helpers = fileURLToPath(new URL("../scripts/mini/release.sh", import.meta.
 function fixture(code, ...args) {
   return spawnSync("/bin/bash", ["-euc", `source "$1"; source "$2"; shift 2; ${code}`, "fixture", setup, helpers, ...args], { encoding: "utf8" });
 }
+
+test("bootstrap drops archived ownership and permissions before trusting any extracted program", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "worker-stage-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const bootstrap = readFileSync(join(setup, "../bootstrap.sh"), "utf8");
+  const run = (fault) => fixture(`
+    cd "$1"; fault=$2; program=$3
+    id() { echo 0; }
+    mktemp() { mkdir stage; echo "$PWD/stage"; }
+    install() { touch "$4"; }
+    shasum() { cat >/dev/null; }
+    tar() {
+      echo "$*" > ../flags
+      mkdir mini; echo "${"a".repeat(40)}" > revision; touch manifest mini/start.sh
+      echo 'echo reached' > mini/setup.sh
+      case $fault in link) ln -s start.sh mini/link ;; hard) ln mini/start.sh mini/hard ;; esac
+    }
+    stat() {
+      local owner=0 mode=644 links=1
+      if [[ $3 == *start.sh ]]; then
+        case $fault in owner) owner=501 ;; mode) mode=664 ;; setid) mode=4755 ;; hard) links=2 ;; esac
+      fi
+      echo "$owner $mode $links"
+    }
+    set -- install operator "$PWD" gh volunteer ${"a".repeat(40)} ${"b".repeat(64)} ${"c".repeat(64)}
+    source /dev/stdin <<< "$program"`, dir, fault, bootstrap);
+  const ok = run("none");
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /reached/);
+  for (const fault of ["owner", "mode", "setid", "link", "hard"]) {
+    const result = run(fault);
+    assert.notEqual(result.status, 0, fault);
+    assert.doesNotMatch(result.stdout, /reached/);
+  }
+  assert.match(readFileSync(join(dir, "flags"), "utf8"), /--no-same-owner --no-same-permissions/);
+});
+
+test("a serialized installer reclaims only its own interrupted lock and cleans it as the operator", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "worker-lock-")), lock = join(home, "opencities/tools/lock");
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(lock, { recursive: true });
+  const take = () => fixture(`
+    home=$1; standing=true; AGENT=developer
+    operator() { [[ $AGENT == developer ]]; command "$@"; }
+    sleep() { exit 42; }
+    take_lock
+    [[ -f $lock/install ]]
+    release_lock`, home).status;
+  assert.equal(take(), 42, "manual lock");
+  writeFileSync(join(lock, "fetch-pid"), "123");
+  writeFileSync(join(lock, "install"), "");
+  assert.equal(take(), 42, "poller still holds it");
+  rmSync(join(lock, "fetch-pid"));
+  assert.equal(take(), 0, "stale install");
+  assert.ok(!existsSync(lock));
+  assert.equal(take(), 0, "fresh lock");
+});
+
+test("the smoke check gets only the pinned executable outside private staging", (t) => {
+  const box = mkdtempSync(join(tmpdir(), "worker-smoke-"));
+  t.after(() => rmSync(box, { recursive: true, force: true }));
+  const check = fixture(`
+    BOX=$1; stage=$BOX/stage; mkdir -m 0700 "$stage"; touch "$stage/node"
+    smoke() { while (( $# > 1 )); do shift; done; [[ $1 == "$BOX/node-check" && $1 -ef $stage/node ]]; }
+    smoke_node
+    [[ ! -e $BOX/node-check && -f $stage/node ]]`, box);
+  assert.equal(check.status, 0, check.stderr);
+});
+
+test("an interrupted rollback leaves inspect able to recover for the named operator only", (t) => {
+  const box = mkdtempSync(join(tmpdir(), "worker-recovery-"));
+  t.after(() => rmSync(box, { recursive: true, force: true }));
+  mkdirSync(join(box, "previous"));
+  writeFileSync(join(box, "previous/complete"), "");
+  writeFileSync(join(box, "rule"), "old");
+  const init = `
+    BOX=$1; RULE=$BOX/rule; PLIST=$BOX/timer; AGENT=$2; action=$3
+    owned() { [[ -e $1 ]]; }
+    dscl() { echo "ocspeed 478"; }
+    id() { echo 478; }
+    account() { :; }; drain() { :; }; take_lock() { :; }
+    restore() { [[ ! -e $RULE && $(cat "$BOX/installing") == "developer 478" ]] && exit 42; exit 1; }`;
+  assert.equal(fixture(`${init}\nrollback`, box, "developer", "rollback").status, 42);
+  const inspect = (agent, action) => fixture(`${init}\ninspect; $partial`, box, agent, action).status;
+  for (const action of ["rollback", "remove"]) assert.equal(inspect("developer", action), 0);
+  assert.notEqual(inspect("other", "rollback"), 0);
+  assert.notEqual(inspect("developer", "install"), 0);
+});
+
+test("status and the poller require both installation markers and AC power", () => {
+  const ok = { status: 0, stdout: "last exit code = 0" };
+  const markers = (missing) => (file) => file !== "offline" && file !== missing;
+  const report = (plugged = true, free = 8e9) => pollStatus(ok, mini, markers(), plugged, free);
+  assert.equal(report(), "Polling");
+  for (const marker of ["incumbent", "checked"]) {
+    assert.notEqual(pollStatus(ok, mini, markers(marker), true, 8e9), "Polling");
+    assert.equal(ready(mini, markers(marker), ac, disk), false);
+  }
+  assert.match(report(false), /AC power/);
+});
+
+test("status and the poller enforce 8 GB on the worker volume", () => {
+  const online = (file) => file !== "offline";
+  assert.match(pollStatus({ status: 0, stdout: "" }, mini, online, true, 8e9 - 1), /8 GB/);
+  assert.equal(ready(mini, online, ac, (path) => {
+    assert.equal(path, "/Library/OpenCitiesSpeed");
+    return disk();
+  }), true);
+});
+
+test("a separate administrator cannot infer a free lock from inaccessible operator files", () => {
+  assert.equal(lockStatus(null, assert.fail), "unknown", "no known legacy operator home");
+  assert.equal(lockStatus("/private/lock", () => { throw Object.assign(new Error(), { code: "EACCES" }); }), "unknown");
+  assert.equal(lockStatus("/private/lock", () => { throw Object.assign(new Error(), { code: "ENOENT" }); }), "free");
+  assert.equal(lockStatus("/private/lock", () => ({})), "busy");
+});
 
 test("the archive pins the reviewed programs and does not depend on working files after packaging", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "worker-bundle-")), revision = "a".repeat(40);
@@ -135,12 +251,13 @@ test("only an existing installation with its own timer can migrate to polling", 
   assert.throws(() => identity("cedar", { ...volunteer, poll: true }, false), /Inconsistent/);
   assert.deepEqual(identity("mac-mini", mini, false), mini);
   assert.equal(volunteer.reference, false);
-  assert.equal(ready(volunteer, false, ac, disk), false);
-  assert.equal(ready({ ...volunteer, poll: true }, false, ac, disk), false);
-  assert.equal(ready(mini, false, ac, disk), true);
-  assert.equal(ready(mini, true, ac, disk), false);
-  assert.equal(ready(mini, false, () => false, disk), false);
-  assert.equal(ready(mini, false, ac, () => ({ bavail: 7999999, bsize: 1000 })), false);
+  const online = (file) => file !== "offline";
+  assert.equal(ready(volunteer, online, ac, disk), false);
+  assert.equal(ready({ ...volunteer, poll: true }, online, ac, disk), false);
+  assert.equal(ready(mini, online, ac, disk), true);
+  assert.equal(ready(mini, () => true, ac, disk), false);
+  assert.equal(ready(mini, online, () => false, disk), false);
+  assert.equal(ready(mini, online, ac, () => ({ bavail: 7999999, bsize: 1000 })), false);
 });
 
 test("a battery transition stops the current timing and discards its result, even after reconnecting", async () => {

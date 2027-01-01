@@ -7,10 +7,19 @@ export function onAC() {
   return power.status === 0 && power.stdout.startsWith("Now drawing from 'AC Power'");
 }
 
-export function ready(config, offline, power = onAC, disk = () => statfsSync("/Library")) {
-  if (config?.poll !== true || config.role !== "standing" || config.machine !== "mac-mini" || offline || !power()) return false;
-  const { bavail, bsize } = disk();
-  return bavail * bsize >= 8e9;
+export const workerRoot = "/Library/OpenCitiesSpeed", minimumFree = 8e9;
+
+export function blocked(config, has) {
+  if (has("offline")) return "Offline";
+  if (!has("checked")) return "Not verified";
+  if (config?.poll !== true || config.role !== "standing" || config.machine !== "mac-mini" || !has("incumbent"))
+    return "Standby until shared claims are available";
+}
+
+export function ready(config, has, power = onAC, disk = statfsSync) {
+  if (blocked(config, has) || !power()) return false;
+  const { bavail, bsize } = disk(workerRoot);
+  return bavail * bsize >= minimumFree;
 }
 
 function watch(interrupt) {

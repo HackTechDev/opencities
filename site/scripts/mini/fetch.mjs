@@ -14,7 +14,7 @@ import { api as gh } from "./github.mjs";
 const REPO = "william-wei-zhu/opencities", HOME = "/Library/OpenCitiesSpeed", IN = join(HOME, "in"), STATE = join(HOME, "state"), START = join(HOME, "start"), USER = "ocspeed";
 const LARGEST = 1.5e9, LONGEST = 90 * 60;
 const config = () => JSON.parse(readFileSync(join(HOME, "worker.json")));
-const available = () => ready(config(), existsSync(join(HOME, "offline")) || !existsSync(join(HOME, "checked")) || !existsSync(join(HOME, "incumbent")));
+const available = () => ready(config(), (file) => existsSync(join(HOME, file)));
 const lock = () => join(config().role === "standing" ? join(process.env.HOME, "opencities/tools") : STATE, "lock");
 
 /**

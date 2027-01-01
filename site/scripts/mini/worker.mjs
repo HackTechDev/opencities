@@ -7,9 +7,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { api as github, tool } from "./github.mjs";
 import { bundle, sha256 } from "./bundle.mjs";
+import { blocked, minimumFree, workerRoot as box } from "./power.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), repo = "william-wei-zhu/opencities";
-const box = "/Library/OpenCitiesSpeed", label = "dev.opencities.speed";
+const label = "dev.opencities.speed";
 const hashes = {
   "avatars/a.glb": "e02e3307097f320a6bb947c6c0798498214c00767cd8f4542a752e84267d919f",
   "avatars/clips/idle.glb": "2a5881c657fc85c65cf8ff92b82af7edbcaa4fb3aab3a6d2d2c8d1cf7d37cda3",
@@ -70,7 +71,7 @@ function preflight(username = userInfo().username) {
   probe("operator", () => uid >= 501 && username);
   probe("AC power", () => run("/usr/bin/pmset", "-g", "batt").startsWith("Now drawing from 'AC Power'"));
   probe("Apple silicon", () => /Apple M/.test(run("/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string")));
-  probe("8 GB free", () => { const { bavail, bsize } = statfsSync("/Library"); return bavail * bsize >= 8e9; });
+  probe("8 GB free", () => { const { bavail, bsize } = statfsSync(existsSync(box) ? box : "/Library"); return bavail * bsize >= minimumFree; });
   probe(`Node ${process.version} (22+)`, () => Number(process.versions.node.split(".")[0]) >= 22);
   const gh = probe("gh 2+", () => {
     const path = tool(run("/usr/bin/which", "-a", "gh"));
@@ -133,27 +134,46 @@ export function drift(config, read) {
   return { main, changed: lock.packages["node_modules/playwright-core"].integrity !== config.playwright };
 }
 
+export function pollStatus(timer, config, has, plugged, free) {
+  if (!config) return has("offline") ? "Offline" : `Legacy: ${timerStatus(timer)}`;
+  const stop = blocked(config, has);
+  if (stop) return stop;
+  const state = timerStatus(timer);
+  if (state !== "Polling") return state;
+  if (!plugged) return "Paused: AC power required";
+  if (free < minimumFree) return "Paused: less than 8 GB free";
+  return state;
+}
+
+export function lockStatus(path, stat = lstatSync) {
+  if (!path) return "unknown";
+  try { stat(path); return "busy"; }
+  catch (error) {
+    if (error.code === "ENOENT") return "free";
+    if (error.code === "EPERM" || error.code === "EACCES") return "unknown";
+    throw error;
+  }
+}
+
 function status() {
   if (!existsSync(box)) return { installed: false };
   if (existsSync(`${box}/installing`)) return { installed: false, reason: "Incomplete install. Roll back or explicitly uninstall." };
   const read = (name) => existsSync(`${box}/${name}`) ? JSON.parse(readFileSync(`${box}/${name}`)) : null;
   const config = read("worker.json");
   const timer = spawnSync("/bin/launchctl", ["print", `system/${label}`], { encoding: "utf8" });
-  const home = config ? readFileSync(`${box}/operator-home`, "utf8") : userInfo().homedir;
-  const lock = join(config?.role === "volunteer" ? `${box}/state` : join(home, "opencities/tools"), "lock");
-  const { bavail, bsize } = statfsSync("/Library");
-  let reason = timerStatus(timer);
-  if (existsSync(`${box}/offline`)) reason = "Offline";
-  else if (!config) reason = `Legacy: ${reason}`;
-  else if (!existsSync(`${box}/checked`)) reason = "Not verified";
-  else if (!config.poll) reason = "Standby until shared claims are available";
-  else if (!existsSync(config.gh)) reason = "Missing gh; rejoin with a stable path";
+  const home = config ? readFileSync(`${box}/operator-home`, "utf8") :
+    lstatSync(`${box}/state`).uid === process.getuid() ? userInfo().homedir : null;
+  const lock = config?.role === "volunteer" ? join(box, "state/lock") : home && join(home, "opencities/tools/lock");
+  const { bavail, bsize } = statfsSync(box);
+  const power = run("/usr/bin/pmset", "-g", "batt").split("\n")[0];
+  let reason = pollStatus(timer, config, (file) => existsSync(join(box, file)), power.startsWith("Now drawing from 'AC Power'"), bavail * bsize);
+  if (reason === "Polling" && !existsSync(config.gh)) reason = "Missing gh; rejoin with a stable path";
   const result = {
     installed: true, revision: config?.revision ?? null, machine: config?.machine ?? "mac-mini", reference: config?.reference ?? true,
     role: config?.role ?? "legacy", account: run("id", "-un", "ocspeed"), capabilities: config?.capabilities ?? null,
     polling: reason === "Polling", standby: reason.startsWith("Standby"), reason,
-    power: run("/usr/bin/pmset", "-g", "batt").split("\n")[0], lowDisk: bavail * bsize < 8e9,
-    lock: existsSync(lock) ? "busy" : "free", lastTurn: read("state/turn.json"), lastDispatch: read("state/sent"),
+    power, lowDisk: bavail * bsize < minimumFree,
+    lock: lockStatus(lock), lastTurn: read("state/turn.json"), lastDispatch: read("state/sent"),
     update: `git pull --ff-only && bash site/scripts/mini/worker.sh join ${config?.machine ?? "mac-mini"}${config && config.operator !== userInfo().username ? ` ${config.operator}` : ""}`,
   };
   try {

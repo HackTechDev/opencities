@@ -6,14 +6,18 @@ umask 022
 BOX=/Library/OpenCitiesSpeed; T=ocspeed; LABEL=dev.opencities.speed
 PLIST=/Library/LaunchDaemons/$LABEL.plist; RULE=/etc/sudoers.d/opencities-speed
 AGENT=${2:-${SUDO_USER:-}}
-stage=""; lock=""; temporary=false
+stage=""; lock=""; temporary=false; smoke_path=""
 fail() { echo "$*" >&2; exit 1; }
 present() { [[ -e $1 || -L $1 ]]; }
 owned() { [[ ! -L $1 && $(stat -f %u "$1") == 0 ]] && (( (8#$(stat -f %Lp "$1") & 022) == 0 )); }
 operator() { /usr/bin/sudo -H -u "$AGENT" -- "$@"; }
+release_lock() {
+  if [[ -n $lock ]]; then operator rm -f "$lock/install"; operator rmdir "$lock"; fi
+}
 cleanup() {
   if $temporary; then rm -f "$RULE"; fi
-  if [[ -n $lock ]]; then operator rm -f "$lock/install"; operator rmdir "$lock"; fi
+  if [[ -n $smoke_path ]]; then rm -f "$smoke_path"; fi
+  release_lock
   rm -f /var/run/opencities-speed-install.pid
 }
 
@@ -158,7 +162,7 @@ stage_files() {
   owned "$stage" || fail "Expected a verified root-owned bundle."
   cd "$stage"
   mkdir -p new/admin
-  install -m 0644 mini/{setup.sh,remove.sh,release.sh,worker.mjs,github.mjs,bundle.mjs} new/admin/
+  install -m 0644 mini/{setup.sh,remove.sh,release.sh,worker.mjs,github.mjs,bundle.mjs,power.mjs} new/admin/
   # https://nodejs.org/dist/v22.22.0/SHASUMS256.txt
   install -m 0600 "$dir/node.tar.gz" node.tar.gz
   echo '5ed4db0fcf1eaf84d91ad12462631d73bf4576c1377e192d222e48026a902640  node.tar.gz' | shasum -a 256 -c -
@@ -170,11 +174,18 @@ stage_files() {
     chown -R -P root:wheel "$stage/$file"
     chmod -R -P go-w,a+rX "$stage/$file"
   done
-  chmod 0755 "$stage" "$stage/new" "$stage/new/admin"
+  chmod 0755 "$stage/new" "$stage/new/admin"
+  cd /
 }
 
 smoke_node() {
-  smoke /usr/bin/sudo -u "$T" -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$BOX/home" "$stage/node" || fail "Pinned Node cannot run as $T."
+  # Expose only the verified binary. The staging directory stays private to root.
+  smoke_path="$BOX/node-check"
+  rm -f "$smoke_path"
+  ln "$stage/node" "$smoke_path"
+  smoke /usr/bin/sudo -u "$T" -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$BOX/home" "$smoke_path" || fail "Pinned Node cannot run as $T."
+  rm "$smoke_path"
+  smoke_path=""
 }
 
 take_lock() {
@@ -184,6 +195,8 @@ take_lock() {
   echo "Waiting for the shared test lock."
   until operator mkdir "$path" 2>/dev/null; do
     operator test -d "$path" || fail "Cannot create the shared lock."
+    # shlock serializes installers, so only an interrupted one can have left this marker.
+    if operator test -f "$path/install" && operator test ! -e "$path/fetch-pid"; then break; fi
     sleep 5
   done
   lock=$path
@@ -257,6 +270,24 @@ inspect_install() {
   else [[ $role == volunteer ]] || fail "New workers can only stand by."; fi
 }
 
+rollback() {
+  [[ -f $BOX/previous/complete ]] || fail "No previous installation."
+  account
+  if [[ -f $BOX/previous/timer ]]; then standing=true; fi
+  take_lock
+  drain
+  echo "$AGENT $(id -u "$T")" > "$BOX/installing.new"
+  mv "$BOX/installing.new" "$BOX/installing"
+  rm -f "$RULE"
+  restore
+  rule "$commands"
+  rm -f "$BOX/installing"
+  if [[ -f $BOX/left ]]; then
+    if present "$PLIST"; then launchctl disable "system/$LABEL"; fi
+    echo "Restored. Still offline."
+  else enable; fi
+}
+
 main() {
   action=${1:-}
   if [[ $action == dry-run ]]; then
@@ -285,20 +316,7 @@ main() {
   case "$action" in
     leave) touch "$BOX/left"; drain; echo "Offline. Programs and state kept." ;;
     remove) remove ;;
-    rollback)
-      [[ -f $BOX/previous/complete ]] || fail "No previous installation."
-      account
-      if [[ -f $BOX/previous/timer ]]; then standing=true; fi
-      take_lock
-      drain
-      rm -f "$RULE"
-      restore
-      rule "$commands"
-      rm -f "$BOX/installing"
-      if [[ -f $BOX/left ]]; then
-        if present "$PLIST"; then launchctl disable "system/$LABEL"; fi
-        echo "Restored. Still offline."
-      else enable; fi ;;
+    rollback) rollback ;;
     *) fail "Use worker.mjs, or sudo bash setup.sh rollback OPERATOR." ;;
   esac
 }
