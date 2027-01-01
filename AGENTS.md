@@ -361,7 +361,7 @@ People who roam in some national parks meet the best-known wild animals: mule de
 ]
 ```
 
-- **At least five kinds,** each with a page that says it lives wild in this park, and if possible in the part that the map shows. The park's own list of mammals is best. Leave out one that is only kept there, or that is gone.
+- **One kind is enough, and five or more make a park lively.** Each needs a page that says it lives wild in this park, and if possible in the part that the map shows. The park's own list of mammals is best. Leave out one that is only kept there, or that is gone.
 - **Only animals that people can find:** at least 0.4 m high at the shoulder, or longer than a person, such as a water monitor. Squirrels and marmots vanish in the grass.
 - **`kind`** is one of those in `WAYS` in `engine/explore/beast-ways.ts`. It also holds how each one lives: in herds, packs or alone, when it is awake, and how near somebody may come. These are typical numbers, not counts from one park, so never call them that.
 - **Nobody hunts.** Hunters keep away from the other animals, and every animal keeps away from houses and streets.
@@ -581,6 +581,7 @@ npm run new -- "Kyoto, Japan" --reach 3000
 - **Build the town, not its district.** In some countries, such as Nepal, both have the same name. If the command says that it found a whole district, search for the town or municipality itself, such as `"Siraha Municipality"`. Otherwise the site shows the district's people and names.
 - `--at` centers the map on a landmark or on `"lat, lon"`. Parks usually need it. South of the equator, join it with an equals sign, as in `--at="-33.861,151.2153"`.
 - **National parks** also get their mountains beyond the edge, waterfalls and the names of peaks. Tapping a name opens its page, like a building's, and `?building=n6256710614` links to it. `places/us/yosemite` is the example, and `BUILDING.md` has what it taught us.
+- **Bring a park to life, if you like.** List the wild animals that live there, and people meet them while they roam. See [Wild animals in a park](#wild-animals-in-a-park).
 - **Name a camp or an icefall in a park** with `"named": [{ "id": "n5225912921", "kind": "camp", "name": "Everest Base Camp" }]` in `place.json`, the most important first. `kind` is `camp` or `icefall`, and `id` is its OpenStreetMap node. Then run `npm run sights`, which reads where it is and how high. `places/np/sagarmatha-everest` has six.
 - `--within "New York"` says which city the place is a part of. See [Is it part of a city?](#is-it-part-of-a-city)
 - `--name` sets a shorter name, such as `--name London` when the map says Greater London.

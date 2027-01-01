@@ -893,7 +893,7 @@ export function checkPools({ source, read, pools }, { center, reach }) {
 /** The wild animals of a national park, in place.json. */
 export function checkAnimals(list) {
   if (!Array.isArray(list) || !list.length) return ["\"animals\" must be a list of the park's best-known wild animals"];
-  const bad = list.length < 5 ? ["\"animals\" needs at least five kinds, the best known first"] : [], kinds = new Set();
+  const bad = [], kinds = new Set();
   list.forEach((a, i) => {
     const say = (m) => bad.push(`animal ${a?.kind ?? i + 1} ${m}`), at = link(a?.source, "its source"), when = day(a?.checked);
     if (!Object.hasOwn(WAYS, a?.kind ?? "")) say(`isn't one that we draw. Choose from ${Object.keys(WAYS).join(", ")}`);

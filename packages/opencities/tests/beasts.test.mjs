@@ -65,16 +65,16 @@ test("every file was made again after the last change to how animals are built",
     assert.equal(b.graze.length, 3, kind);
   }
 });
-test("each park lists at least five kinds that we draw, with a page for each", () => {
+test("each park lists kinds that we draw, with a page for each", () => {
   assert.ok(parks.length);
-  for (const [id, p] of parks) { assert.deepEqual(checkAnimals(p.animals), [], id); assert.ok(p.animals.length >= 5, id); }
-  // Without a bear or a cat, a park still has something that people meet at once.
-  for (const [id, p] of parks) assert.ok(p.animals.slice(0, 3).some((a) => !WAYS[a.kind].hunter), id);
+  for (const [id, p] of parks) { assert.deepEqual(checkAnimals(p.animals), [], id); }
+  // Besides bears and cats, a park shows something that people meet at once, if it lists any.
+  for (const [id, p] of parks) if (p.animals.some((a) => !WAYS[a.kind].hunter)) assert.ok(p.animals.slice(0, 3).some((a) => !WAYS[a.kind].hunter), id);
 });
 test("the check names what is wrong with a park's animals", () => {
   const good = { kind: "elk", source: "https://www.nps.gov/yose/", checked: "2026-12-31" };
   const five = ["elk", "moose", "wolf", "bighorn", "lynx"].map((kind) => ({ ...good, kind })), others = five.filter((a) => a.kind !== good.kind).slice(0, 4);
-  assert.deepEqual(checkAnimals(five), []); assert.equal(checkAnimals(five.slice(1)).length, 1);
+  assert.deepEqual(checkAnimals(five), []); assert.deepEqual(checkAnimals([good]), [], "one kind is enough");
   for (const bad of [null, [], [...others, { ...good, kind: "unicorn" }], [...others, { ...good, kind: "toString" }], [...others, good, good], [...others, { ...good, source: "a book" }], [...others, { ...good, checked: "soon" }]]) assert.ok(checkAnimals(bad).length, JSON.stringify(bad));
 });
 test("cats and bears live alone, wolves in packs and gaurs in herds", () => {
@@ -127,6 +127,12 @@ for (const [id, kinds] of [...parks.map(([id, p]) => [id, p.animals.map((a) => a
     assert.ok(looks(life, me, scene).some((n) => n > 0), "none is drawn");
   });
 }
+test("one kind is enough, also when it is a hunter", async () => {
+  for (const kind of ["elk", "tiger"]) {
+    const { run, life, me, scene } = await here([kind]), seen = new Set(); run(150, (on) => { for (const h of on) seen.add(h.kind); });
+    assert.deepEqual([...seen], [kind]); assert.ok(looks(life, me, scene).some((n) => n > 0), `no ${kind} is drawn`);
+  }
+});
 test("the first group stands close by, where no ridge hides it", async () => {
   for (let k = 0; k < 6; k++) {
     const { run, me } = await here(["elk"]); let first; for (let i = 0; i < 40 && !first; i++) first = run(0.5)[0];
