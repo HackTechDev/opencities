@@ -16,7 +16,7 @@ jobs:
       - run: |
           gh label create pet --repo "$GITHUB_REPOSITORY" --color f3c56b --description "Somebody's pet in a city" || true
           gh issue edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --add-label pet
-          gh issue close "$NUMBER" --repo "$GITHUB_REPOSITORY" --reason completed --comment "Thank you! The map reads this by itself, usually within about 15 minutes. If your pet isn't there after an hour, choose again on https://opencities.dev/pets with the same GitHub account that built the place."
+          gh issue close "$NUMBER" --repo "$GITHUB_REPOSITORY" --reason completed --comment "Thank you! The map reads this by itself, usually within about 15 minutes. If your pet isn't there after an hour, open https://opencities.dev/pets again: use the GitHub account that built the place, or choose another building, because a few have no room beside them."
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number }}

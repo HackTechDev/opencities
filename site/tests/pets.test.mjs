@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { KINDS } from "../../packages/opencities/src/engine/explore/pet-rules.ts";
+import { LANGUAGES } from "../src/lib/language.ts";
 import { calmIn } from "../scripts/calm.mjs";
 import { builtBy, choiceIn, formFor, MOST, petsFrom, readPets } from "../src/lib/pets.ts";
 
@@ -95,4 +96,8 @@ test("an issue gets its label even before the repository has one", () => {
   assert.ok(title.startsWith("Pet: ") && work.includes("startsWith(github.event.issue.title, 'Pet: ')")); assert.match(work, /gh label create pet/); assert.match(work, /--add-label pet/);
   // Nothing that somebody wrote ever gets into a command.
   assert.ok(!/run:[\s\S]*\$\{\{/.test(work.split("env:")[0].split("steps:")[1]));
+});
+
+test("a pet has ten different lines in every language, short enough for a phone", () => {
+  for (const l of Object.keys(LANGUAGES)) { const lines = JSON.parse(readFileSync(new URL(`../src/i18n/${l}.json`, import.meta.url), "utf8"))["pets.lines"].split("|"); assert.equal(new Set(lines.map((x) => x.trim()).filter((x) => x && x.length <= 60)).size, 10, l); }
 });

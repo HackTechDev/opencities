@@ -45,8 +45,8 @@ export function LeavePet({ places: all }: { places: Listed[] }) {
     if (!user) return;
     setState("asking"); setFound(null);
     try {
-      const get = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status}`); return r.json(); };
-      const [built, pets] = /^[a-z\d][a-z\d-]{0,38}$/i.test(user) ? await Promise.all([get(`/api/pets/${user}`) as Promise<Built[]>, get("/api/pets") as Promise<Found["pets"]>]) : [[], {}];
+      const get = async (url: string, how?: RequestInit) => { const r = await fetch(url, how); if (!r.ok) throw new Error(`${r.status}`); return r.json(); };
+      const [built, pets] = /^[a-z\d][a-z\d-]{0,38}$/i.test(user) ? await Promise.all([get("/api/pets/built", { method: "POST", body: user }) as Promise<Built[]>, get("/api/pets") as Promise<Found["pets"]>]) : [[], {}];
       if (mine !== turn.current) return;
       const first = built.find((b) => pathOf(b.id) === `/${want.place}`) ?? built[0];
       setFound({ user, built, pets }); setState(""); setAt(first?.id ?? ""); setSearch("");

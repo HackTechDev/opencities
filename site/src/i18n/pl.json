@@ -166,6 +166,7 @@
   "pets.taken": "Tam, gdzie pojawiają się goście, mieszka już inny zwierzak.",
   "pets.start": "Tam, gdzie pojawiają się goście",
   "pets.welcome": "{place} wita!",
+  "pets.lines": "Klikasz mnie, więc się przyjaźnimy.|Obiecano mi przekąski.|Nie mów nikomu, że umiem mówić.|Mieszkam tu bez czynszu.|Ostrożnie, jestem zawodowcem.|Ćwiczę to cały dzień. Patrz!|Nareszcie publiczność!|Wiem, że lubisz tu wracać.|Rządzę tym miastem. Nikt jeszcze o tym nie wie.|Bez zdjęć, proszę. No dobrze, jedno.",
   "pets.find": "Szukaj wśród swoich budynków",
   "pets.send": "Dalej na GitHubie",
   "pets.send.text": "GitHub otworzy się z wypełnionym formularzem. Naciśnij zielony przycisk, a zwierzak będzie tu po około 15 minutach. Aby go przenieść, wróć i wybierz ponownie.",

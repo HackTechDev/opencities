@@ -162,6 +162,7 @@
   "pets.taken": "Toinen lemmikki asuu jo siellä, mihin kävijät saapuvat.",
   "pets.start": "Missä kävijät saapuvat",
   "pets.welcome": "{place} toivottaa tervetulleeksi!",
+  "pets.lines": "Klikkasit minua. Nyt olemme ystäviä.|Minulle luvattiin herkkuja.|Älä kerro kenellekään, että osaan puhua.|Asun täällä ilman vuokraa.|Varovasti, olen ammattilainen.|Harjoittelin tätä koko päivän. Katso!|Vihdoinkin yleisöä!|Tiesin, että palaat.|Minä johdan tätä kaupunkia. Kukaan ei tiedä sitä vielä.|Ei kuvia, kiitos. No, yksi.",
   "pets.find": "Etsi rakennuksistasi",
   "pets.send": "Jatka GitHubissa",
   "pets.send.text": "GitHub avautuu valmiiksi täytettynä. Paina sen vihreää painiketta, ja lemmikkisi on täällä noin 15 minuutin kuluttua. Jos haluat siirtää sen, palaa ja valitse uudelleen.",

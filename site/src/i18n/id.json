@@ -162,6 +162,7 @@
   "pets.taken": "Hewan peliharaan lain sudah tinggal di tempat pengunjung tiba.",
   "pets.start": "Tempat pengunjung tiba",
   "pets.welcome": "Selamat datang di {place}!",
+  "pets.lines": "Kamu mengeklik aku. Sekarang kita teman.|Katanya aku bakal dapat camilan.|Jangan bilang siapa-siapa aku bisa bicara.|Aku tinggal di sini tanpa bayar sewa.|Hati-hati, aku profesional.|Aku latihan seharian. Lihat!|Akhirnya ada penonton!|Aku tahu kamu akan kembali.|Aku yang mengurus kota ini. Belum ada yang tahu.|Jangan foto, ya. Oke, satu saja.",
   "pets.find": "Cari di antara bangunanmu",
   "pets.send": "Lanjutkan di GitHub",
   "pets.send.text": "GitHub terbuka dengan semuanya sudah terisi. Tekan tombol hijaunya, dan hewan peliharaanmu ada di sini sekitar 15 menit kemudian. Untuk memindahkannya, kembali dan pilih lagi.",

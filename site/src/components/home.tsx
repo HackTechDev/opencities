@@ -295,13 +295,13 @@ export function Home({ places: all, id, page, building, touring, onGo }: { place
   const asked = useRef(touring ? id : null);
   useEffect(() => { if (!asked.current || load.state !== "ready" || !tour.stops) return; const next = asked.current === tour.id && nextOf(progress.read(), tour.id, tour.stops); asked.current = null; if (next) lead(next); }, [load.state, tour, lead]);
   /** What the pet at the start of a city says. */
-  const welcome = useRef((_: string): string => ""); welcome.current = (place) => { const here = places.find((p) => p.id === place); return here ? t("pets.welcome", { place: here.name }) : ""; };
+  const words = useRef((_: string) => ({ welcome: "", lines: [] as string[] })); words.current = (place) => { const here = places.find((p) => p.id === place); return { welcome: here ? t("pets.welcome", { place: here.name }) : "", lines: t("pets.lines").split("|") }; };
   /** What a map tells the page, for as long as it is the one on the screen. */
   const listen = useCallback((node: HTMLElement): Partial<Options> => ({
     // It opens in the same time of the year, so nothing blooms for a moment first.
     day: seasonNow.current,
     trafficUrl: "/drive/traffic",
-    pets: async (place) => { const r = await fetch("/api/pets"); return { list: r.ok ? ((await r.json()) as Record<string, Pet[]>)[place] ?? [] : [], welcome: welcome.current(place) }; },
+    pets: async (place) => { const r = await fetch("/api/pets"); return { list: r.ok ? ((await r.json()) as Record<string, Pet[]>)[place] ?? [] : [], ...words.current(place) }; },
     onTileError: (failed) => { if (layer.current?.node === node) setLoad((l) => ({ ...l, tileError: failed })); },
     onEdge: (to) => enter(node, to),
     // A gold pin flies people there, and a checked one opens its page.

@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
 import { bake, MADE, pack } from "../../../site/scripts/art/pets.mjs";
+import { rowsOf } from "../src/engine/explore/bubble.ts";
 import { ACTS } from "../src/engine/explore/pet-acts.ts";
 import { AT } from "../src/engine/explore/pet-glitch.ts";
 import { KINDS, petsHere, quiet } from "../src/engine/explore/pet-rules.ts";
 import { petIn, petOf } from "../src/engine/explore/pet-shape.ts";
 import { dryOf, spotsOf } from "../src/engine/explore/pet-spots.ts";
-import { MEET, petsOf, RANGE, REST, SEEN, SHOWN } from "../src/engine/explore/pets.ts";
+import { HEARS, MEET, petsOf, RANGE, REST, SEEN, SHOWN, TALK } from "../src/engine/explore/pets.ts";
 
 const fileOf = (kind) => { const b = readFileSync(new URL(`../../../site/public/drive/pets/${kind}.bin`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const material = new THREE.MeshBasicMaterial();
@@ -141,15 +142,15 @@ test("nobody jokes beside a church or in the water", () => {
   assert.ok(isle(25, -25) && !isle(5, -5) && isle(-50, 0) && !isle(400, 0));
   assert.ok(quiet({ use: "place_of_worship" }) && quiet({ use: "hospital" }) && quiet({ name: "Holocaust Memorial" }) && quiet({ use: "cemetery_chapel" }) && !quiet({ use: "retail", name: "Chapel Street Shops" }) && !quiet());
   // The map often doesn't say what a building is for.
-  for (const name of ["St. Stephen's Basilica", "Goharshad Mosque", "Atomic Bomb Dome", "Shrine of Remembrance", "Christ Church Cathedral", "Akbar's Tomb", "Wat Mahathat", "Iglesia del Carmen", "Église Saint-Paul", "清水寺", "Храм Христа Спасителя"]) assert.ok(quiet({ name }), name);
+  for (const name of ["St. Stephen's Basilica", "Goharshad Mosque", "Atomic Bomb Dome", "Shrine of Remembrance", "Christ Church Cathedral", "Akbar's Tomb", "Wat Mahathat", "Taj Mahal", "Haji Ali Dargah", "Iglesia del Carmen", "Église Saint-Paul", "清水寺", "Храм Христа Спасителя"]) assert.ok(quiet({ name }), name);
   assert.ok(quiet({ use: "basilica" }) && quiet({ use: "attraction", name: " / Tomb of Nader Shah" }));
-  for (const name of ["Oregon Convention Center", "Palace of Westminster", "Churchill House", "Church Street Station", "Waterloo Station", "Frost Bank Tower"]) assert.ok(!quiet({ name }), name);
+  for (const name of ["Oregon Convention Center", "Palace of Westminster", "Churchill House", "Estadio Monumental", "Tombstone Saloon", "Church Street Station", "Waterloo Station", "Frost Bank Tower"]) assert.ok(!quiet({ name }), name);
 });
 
 /** Someone who stands at 0, 0 of an empty square, with animals around. */
-async function square(list, { still = false, fits = () => true, edge = () => 9, welcome = "", find = (pet) => pet.spots, known } = {}) {
-  const added = [], stage = { add: (...o) => added.push(...o) }, calls = [], camera = new THREE.PerspectiveCamera(50, 1.6), world = { ground: () => 0, floor: () => 0, push: (p) => !fits(p.x, p.z) };
-  const g = petsOf(stage, world, { edge }, { clear: () => true }, {}, list, "", () => true, () => still, find, welcome, known, async (url) => { calls.push(url); return petIn(fileOf(url.slice(0, -4))); });
+async function square(list, { still = false, fits = () => true, edge = () => 9, welcome = "", lines = [], find = (pet) => pet.spots, known } = {}) {
+  const added = [], stage = { add: (...o) => added.push(...o) }, calls = [], camera = new THREE.PerspectiveCamera(50, 1.6), world = { ground: () => 0, floor: () => 0, push: (p, radius) => !fits(p.x, p.z, radius) };
+  const g = petsOf(stage, world, { edge }, { clear: () => true }, {}, list, "", () => true, () => still, find, { welcome, lines }, known, async (url) => { calls.push(url); return petIn(fileOf(url.slice(0, -4))); });
   const walk = async (seconds, me = { x: 0, y: 0, z: 0 }, speed = 0, seen = () => {}) => { for (let t = 0; t < seconds; t += 0.1) { g.follow(0.1, me, speed, camera); seen(g.shown()); if (t < 1) await new Promise((r) => setImmediate(r)); } };
   return { g, walk, calls, added };
 }
@@ -238,4 +239,34 @@ test("the second map of a city shows the city's pets, without the one that welco
   const asked = [], read = async (city) => { asked.push(city); return { list: [{ by: "a", kind: "duck", on: "start" }, { by: "b", kind: "cat", on: "w1" }], welcome: "Hello" }; };
   assert.deepEqual((await petsHere({ id: "us/san-francisco-ocean-beach", part: "us/san-francisco" }, read)).list.map((p) => p.by), ["b"]);
   assert.equal((await petsHere({ id: "gb/bath" }, read)).list.length, 2); assert.deepEqual(asked, ["us/san-francisco", "gb/bath"]);
+});
+
+test("a click makes a pet talk, and then it jokes, but only for somebody within ten meters", async () => {
+  const lines = ["One", "Two", "Three"], { g, walk, added } = await square([at(0, 8, "a", "cat")], { lines }), to = (x, y, z) => new THREE.Ray(new THREE.Vector3(0, 2, 0), new THREE.Vector3(x, y - 2, z).normalize());
+  await walk(1); const aim = () => { const [o] = g.shown(); return to(o.x, 0.5, o.z); };
+  assert.equal(g.tap(to(10, 0.5, 10)), false, "nobody is there"); assert.equal(g.shown()[0].talks, false);
+  const before = added.length; assert.equal(g.tap(aim()), true); assert.equal(added.length, before + 1); assert.ok(g.shown()[0].talks);
+  await walk(TALK - 0.3, undefined, 0, ([o]) => assert.equal(o.joke, null, "it talks first")); await walk(1.5);
+  assert.ok(g.shown()[0].joke !== null && !g.shown()[0].talks); const now = added.length; assert.equal(g.tap(aim()), true); assert.equal(added.length, now, "it isn't interrupted"); g.dispose();
+  const far = await square([at(0, HEARS + RANGE + 1)], { lines }); await far.walk(1); const [o] = far.g.shown(); assert.equal(far.g.tap(to(o.x, 0.5, o.z)), false); assert.equal(far.g.shown()[0].talks, false); far.g.dispose();
+});
+
+test("a click doesn't go through a wall, and somebody who asked for less motion only gets the words", async () => {
+  const wall = await square([at(0, 8)], { lines: ["One"], fits: (x, z) => z < 3 || z > 5 }); await wall.walk(1); const [o] = wall.g.shown();
+  assert.equal(wall.g.tap(new THREE.Ray(new THREE.Vector3(0, 1, 0), new THREE.Vector3(o.x, -0.5, o.z).normalize())), false); wall.g.dispose();
+  const calm = await square([at(0, 8)], { lines: ["One"], still: true }); await calm.walk(1); assert.ok(calm.g.tap(new THREE.Ray(new THREE.Vector3(0, 1, 0), new THREE.Vector3(calm.g.shown()[0].x, -0.5, calm.g.shown()[0].z).normalize())));
+  await calm.walk(1); assert.ok(calm.g.shown()[0].talks); await calm.walk(TALK); assert.deepEqual([calm.g.shown()[0].talks, calm.g.shown()[0].joke], [false, null]); calm.g.dispose();
+});
+
+test("long words go into rows, also without spaces, and no row begins with a comma", () => {
+  const wide = (t) => t.length * 20;
+  assert.deepEqual(rowsOf("Hello!", wide, 520), ["Hello!"]); assert.deepEqual(rowsOf("I run this city. Nobody knows yet.", wide, 520), ["I run this city. Nobody", "knows yet."]);
+  for (const r of rowsOf("这座城市归我管，只是还没人知道。", wide, 140)) assert.ok(r.length <= 9 && !/^[，。]/.test(r), r);
+});
+
+test("a pet stops hopping only where its joke has room, and stands on the ground at each landing", async () => {
+  const { g, walk, added } = await square([at(0, 8, "a", "frog")], { fits: (x, z, radius) => z + radius < 10.5 }); let most = 0, was = null, stood = 0;
+  await walk(1); const body = added.find((o) => o.isSkinnedMesh);
+  for (let i = 0; i < 900; i++) { await walk(0.1, { x: 30, y: 0, z: 8 }); const [o] = g.shown(); if (was && o.x === was.x && o.z === was.z) { stood++; most = Math.max(most, o.z); assert.ok(Math.abs(body.position.y) < 0.25); } was = o; }
+  assert.ok(stood > 300 && most <= 8.6 + 0.01, `it stops ${most}`); g.dispose();
 });

@@ -86,8 +86,8 @@ export type Options = {
   preloaded?: boolean;
   /** What screen readers call the map. */
   label?: string;
-  /** Who has a pet in a city now, and what the one at the start says. Asked only when somebody roams. */
-  pets?: (place: string) => Promise<{ list: Pet[]; welcome: string }>;
+  /** Who has a pet in a city now, what the one at the start says, and what each can answer to a click. Asked only when somebody roams. */
+  pets?: (place: string) => Promise<{ list: Pet[]; welcome: string; lines: string[] }>;
   /** `tapped` is true when someone clicked it on the map, and false when a search, a link or the page chose it. */
   onPick?: (picked: Picked | null, how: { tapped: boolean }) => void;
   /** Someone clicked a stop of the tour, on the map or while roaming. Giving true keeps its page closed. */
@@ -1115,6 +1115,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       });
     },
     ready: (x, z) => !landing && safety(x, z),
+    built: (x, z) => streetReady(demand, { x, z }, hasSquare),
     solids: streetSolids,
     placed() { releaseLanding = true; },
   };
@@ -1581,6 +1582,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) return choose(name);
+      const caster = new THREE.Raycaster();
+      caster.setFromCamera(new THREE.Vector2(x, y), camera);
+      if (person?.greet(caster.ray)) return;
       choose(under(x, y));
     },
     /** Whether a building with a page is at a spot on the screen, from -1 to 1 each way. It chooses nothing. */
