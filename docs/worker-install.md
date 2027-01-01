@@ -1,5 +1,13 @@
 # OpenCities Dev Worker on a Mac
 
+> **Until the second-Mac rehearsal passes:** On the original Mac do not run
+> `join mac-mini`, `leave`, `rollback`, `uninstall` or this change's `setup.sh`
+> or `remove.sh`. Keep `~/opencities/tools` and `~/opencities/main`. Never run
+> an older checkout's `setup.sh` with a real sign-in on another Mac: it starts polling.
+> Merging alone does not upgrade the original installer or timer. Its poller
+> still downloads `mini/run.mjs` from main for jobs. Without `worker.json`,
+> daily rounds intentionally keep the original `mac-mini` identity.
+
 Use a clean, reviewed checkout of `main`, never a pull request. Run these
 commands from its root, in Terminal on a plugged-in Apple silicon Mac with
 8 GB free. The operator is the local user signed in to a stable `gh` 2+
@@ -59,11 +67,48 @@ AC power. If the lock says `unknown`, check status as the operator.
    programs and timer without reverting results. An explicit leave stays
    offline. A legacy restore uses the old dependencies and power rules:
    keep it plugged in. Check status again. Never remove a busy lock.
+   Join and rollback recognize a dead poller, including a reused process
+   number. An empty lock can be a manual test. After ten minutes the installer
+   stops and asks you to check. Retry when the test ends. If the lock was
+   abandoned, restart the Mac and retry: only a pre-boot empty lock is cleared.
 4. Only for an explicit uninstall, leave and then run
    `bash site/scripts/mini/worker.sh uninstall`. This invokes `remove.sh` and
    deletes the test account, rule, timer, local results and backup, not the
    hand-run queue. An interrupted first install can be uninstalled without
    leaving. For an interrupted upgrade prefer rollback to preserve history.
+
+## Rehearse the legacy timer on a disposable second Mac
+
+Never use a real writer's sign-in while the rehearsal timer is on. Use a
+separate Mac with no GitHub credentials or tokens and no real `gh` installed.
+The old timer looks in `/opt/homebrew/bin` even after rollback. From the
+reviewed candidate checkout, put the offline fixture there **before** setting
+up the legacy timer. Stop if any destination exists; never replace Homebrew's
+`gh`. The fixture simulates write permission and main, serves five local files
+for the legacy check, returns no jobs and refuses dispatch.
+
+```sh
+(
+  set -eu
+  bin=/opt/homebrew/bin
+  for target in "$bin/gh" "$bin"/worker-*; do
+    if test -e "$target" || test -L "$target"; then echo "Already exists: $target"; exit 1; fi
+  done
+  git rev-parse HEAD > "$bin/worker-revision"
+  for file in frames frame-sandbox frame-stats new-shaders mini/run; do
+    git show "HEAD:site/scripts/$file.mjs" > "$bin/worker-${file##*/}.mjs"
+  done
+  install -m 755 site/tests/fixtures/worker/gh "$bin/gh"
+)
+```
+
+Verify `which -a gh` shows only `/opt/homebrew/bin/gh` and `gh --version`
+says `offline rehearsal` for both accounts. Keep the fixture through rollback
+and reboot. Use `sudo` to inspect private staging during join. Check the
+ten-minute timer reports no jobs. Simulate an interrupted test with a local
+test process and its `fetch-pid` lock, restart after `leave` disables the
+timer, then rejoin and roll back. Verify the lock clears and the restored
+timer still uses the fixture. Discard the test environment before signing in.
 
 ## Release direction (not installed yet)
 

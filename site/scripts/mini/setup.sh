@@ -190,13 +190,40 @@ smoke_node() {
 
 take_lock() {
   if ! $standing; then return; fi
-  local path="$home/opencities/tools/lock"
+  local path="$home/opencities/tools/lock" pid command boot changed
   operator test -w "$home/opencities/tools" || fail "Missing shared lock directory."
   echo "Waiting for the shared test lock."
   until operator mkdir "$path" 2>/dev/null; do
     operator test -d "$path" || fail "Cannot create the shared lock."
     # shlock serializes installers, so only an interrupted one can have left this marker.
-    if operator test -f "$path/install" && operator test ! -e "$path/fetch-pid"; then break; fi
+    if operator test -f "$path/fetch-pid"; then
+      pid=$(operator cat "$path/fetch-pid") || continue
+      [[ $pid =~ ^[1-9][0-9]*$ ]] || fail "Invalid poller lock."
+      # A PID may belong to something else after a restart. A failed process listing isn't proof of exit.
+      command=$(ps -axww -o pid=,command= | awk -v pid="$pid" '$1 == pid {print $2, $3}')
+      if [[ $command != */node\ "$BOX/fetch/mini/fetch.mjs" && $command != "node $BOX/fetch/mini/fetch.mjs" ]]; then
+        # A later poller may already have replaced the dead one's marker.
+        [[ $(operator cat "$path/fetch-pid") == "$pid" ]] || continue
+        operator rm "$path/fetch-pid" || continue
+        operator rmdir "$path" || fail "Unexpected shared lock contents."
+        continue
+      fi
+    elif operator test -f "$path/install"; then
+      break
+    else
+      # Manual jobs also use empty directories. Age alone never proves a job has stopped.
+      changed=$(operator stat -f %m "$path") || continue
+      boot=$(sysctl -n kern.boottime | awk '{print $4}')
+      boot=${boot%,}
+      [[ $boot =~ ^[0-9]+$ && $changed =~ ^[0-9]+$ ]] || fail "Cannot date shared lock."
+      if (( changed < boot )); then
+        operator rmdir "$path" || fail "Unexpected shared lock contents."
+        continue
+      fi
+      if (( $(date +%s) - changed >= 600 )); then
+        fail "Check for a manual test. Retry after it finishes; if abandoned, restart the Mac and retry."
+      fi
+    fi
     sleep 5
   done
   lock=$path

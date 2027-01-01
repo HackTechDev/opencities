@@ -39,7 +39,7 @@ test("bootstrap drops archived ownership and permissions before trusting any ext
     stat() {
       local owner=0 mode=644 links=1
       if [[ $3 == *start.sh ]]; then
-        case $fault in owner) owner=501 ;; mode) mode=664 ;; setid) mode=4755 ;; hard) links=2 ;; esac
+        case $fault in owner) owner=501 ;; mode) mode=664 ;; setid) mode=755; if [[ $2 == *%Mp%Lp* ]]; then mode=4755; fi ;; hard) links=2 ;; esac
       fi
       echo "$owner $mode $links"
     }
@@ -56,25 +56,77 @@ test("bootstrap drops archived ownership and permissions before trusting any ext
   assert.match(readFileSync(join(dir, "flags"), "utf8"), /--no-same-owner --no-same-permissions/);
 });
 
-test("a serialized installer reclaims only its own interrupted lock and cleans it as the operator", (t) => {
+test("a serialized installer waits for active tests and reclaims stale markers as the operator", (t) => {
   const home = mkdtempSync(join(tmpdir(), "worker-lock-")), lock = join(home, "opencities/tools/lock");
   t.after(() => rmSync(home, { recursive: true, force: true }));
   mkdirSync(lock, { recursive: true });
-  const take = () => fixture(`
-    home=$1; standing=true; AGENT=developer
-    operator() { [[ $AGENT == developer ]]; command "$@"; }
+  const take = (command = "") => fixture(`
+    home=$1; standing=true; AGENT=developer; processes=$2
+    operator() { [[ $AGENT == developer ]]; "$@"; }
+    ps() { printf '%s\\n' "$processes"; }
+    sysctl() { echo '{ sec = 1000, usec = 0 }'; }
+    stat() { echo 1100; }
+    date() { echo 1200; }
     sleep() { exit 42; }
     take_lock
     [[ -f $lock/install ]]
-    release_lock`, home).status;
+    release_lock`, home, command).status;
   assert.equal(take(), 42, "manual lock");
   writeFileSync(join(lock, "fetch-pid"), "123");
+  for (const node of ["/opt/homebrew/bin/node", "/Library/OpenCitiesSpeed/node"])
+    assert.equal(take(`123 ${node} /Library/OpenCitiesSpeed/fetch/mini/fetch.mjs`), 42, "poller still holds it");
+  assert.equal(take("456 /bin/other"), 0, "dead poller after leave");
+  mkdirSync(lock);
+  writeFileSync(join(lock, "fetch-pid"), "123");
+  assert.equal(take("123 /bin/other"), 0, "PID reused after reboot");
+  mkdirSync(lock);
   writeFileSync(join(lock, "install"), "");
-  assert.equal(take(), 42, "poller still holds it");
-  rmSync(join(lock, "fetch-pid"));
   assert.equal(take(), 0, "stale install");
   assert.ok(!existsSync(lock));
   assert.equal(take(), 0, "fresh lock");
+});
+
+test("empty manual locks survive this boot but an interrupted mkdir from a previous boot is cleared", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "worker-empty-")), lock = join(home, "opencities/tools/lock");
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(lock, { recursive: true });
+  const take = (when) => fixture(`
+    home=$1; standing=true; when=$2
+    operator() { "$@"; }
+    sysctl() { echo '{ sec = 1000, usec = 0 }'; }
+    stat() { echo "$when"; }
+    date() { echo 1800; }
+    sleep() { exit 42; }
+    take_lock; release_lock`, home, when).status;
+  assert.equal(take("1700"), 42, "recent manual lock");
+  assert.equal(take("1100"), 1, "give recovery instructions rather than stealing a long manual run");
+  assert.ok(existsSync(lock));
+  assert.equal(take("900"), 0, "no manual job survived the reboot");
+  assert.ok(!existsSync(lock));
+});
+
+test("the rehearsal gh serves empty queues to both timers and refuses dispatch", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "worker-gh-")), repo = "repos/william-wei-zhu/opencities";
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const gh = join(dir, "gh"), revision = "a".repeat(40);
+  writeFileSync(gh, readFileSync(new URL("./fixtures/worker/gh", import.meta.url)));
+  writeFileSync(join(dir, "worker-revision"), revision);
+  writeFileSync(join(dir, "worker-run.mjs"), "fixture code");
+  const call = (...args) => spawnSync("/bin/bash", [gh, "api", ...args], { encoding: "utf8" });
+  const raw = (file) => call("-H", "Accept: application/vnd.github.raw+json", `${repo}/contents/site/scripts/${file}?ref=${revision}`);
+  assert.equal(raw("mini/run.mjs").stdout, "fixture code");
+  assert.notEqual(raw("../worker-revision").status, 0);
+  assert.equal(call("--hostname", "github.com", `${repo}/git/ref/heads/main`, "--jq", ".object.sha").stdout.trim(), revision);
+  for (const name of ["speed-test", "daily-round"]) {
+    const url = `${repo}/actions/artifacts?name=${name}&per_page=100&page=1`;
+    for (const args of [[url], ["--hostname", "github.com", url]]) {
+      const result = call(...args);
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(JSON.parse(result.stdout).artifacts, []);
+    }
+  }
+  assert.notEqual(call(`${repo}/actions/workflows/speed-result.yml/dispatches`, "-X", "POST").status, 0);
+  assert.notEqual(call("-X", "POST", repo).status, 0);
 });
 
 test("the smoke check gets only the pinned executable outside private staging", (t) => {
