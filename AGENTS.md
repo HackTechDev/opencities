@@ -151,6 +151,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/engine/stage.ts` | Keeps new things on the street out of sight until the graphics chip can draw them, so the page doesn't freeze. See "Speed" in `BUILDING.md` |
 | `packages/opencities/src/engine/explore` | Walking, driving and hovering around a city: the avatar, the car, collisions, streets up close, shop signs and the small map. Loaded only when someone walks |
 | `packages/opencities/src/engine/explore/leaves.ts`, `grow.ts`, `twigs.ts` | Branches and leaves on the nearest trees, and the smaller sizes of their shared pictures. Keep their outline in step with `engine/detail.ts` |
+| `packages/opencities/src/engine/explore/beasts.ts`, `beast-ways.ts`, `site/public/drive/beasts` | The wild animals of national parks: where they are and what they do, how each kind lives, and their shapes, made by `site/scripts/art/beasts.mjs`. See "Wild animals in a park" |
 | `packages/opencities/src/engine/explore/rides`, `explore/gear` | What people can ride and fly with while roaming, besides the car and the jetpack. `explore/kit.ts` lists the choices, and how many people fit on each: everything that can be chosen takes someone along |
 | `packages/opencities/src/builder` | Turns open map data into a place |
 | `packages/opencities/src/check.mjs` | The checks |
@@ -340,6 +341,22 @@ Granite, sandstone and limestone look nothing alike, so a place says which its m
 - **With an aerial photo,** walls are drawn as rock, and gentler ground keeps the photo's colors. Without one, rock shows on the steepest ground, or where the satellite's picture of a `backdrop` sees no leaves.
 - **Mountains just past the edge** go in `backdrop` in the city's file in `builder/cities/`: how far to `reach`, the `step` between heights, the `peaks` whose summits the world's heights cut off, and `photo`, the name of a Sentinel-2 picture without clouds. `kr-seoul.mjs` is the example. Then run `npm run backdrop`.
 - **Which trees grow wild there** goes in `woods` in `place.json`, a list with a `mix` of plants from the catalog and their shares, and the page that names them. `ridges` names the plant that likes ridges. `above`, `slope` and `area` say where it holds, `bare` takes trees off bare rock, and `scrub` plants bushes where the aerial photo shows leaves. The shares are usually an estimate, so say so in the pull request. Then run `npm run woods`. It never changes a tree whose kind is known.
+
+## Wild animals in a park
+
+People who roam in a national park meet its best-known wild animals: elk in Banff, rhinos in Chitwan, seals in Fiordland. List them in `place.json`, the best known first:
+
+```json
+"animals": [
+  { "kind": "elk", "source": "https://example.org/the-exact-page", "checked": "2026-12-31" }
+]
+```
+
+- **At least five kinds,** each with a page that says it lives wild in this park, and if possible in the part that the map shows. The park's own list of mammals is best. Leave out one that is only kept there, or that is gone.
+- **`kind`** is one of those in `WAYS` in `engine/explore/beast-ways.ts`. It also holds how each one lives: in herds, packs or alone, when it is awake, and how near somebody may come. These are typical numbers, not counts from one park, so never call them that.
+- **Nobody hunts.** Hunters keep away from the other animals, and every animal keeps away from houses, streets and water.
+- **At most 100 animals are out at a time,** and fewer on a phone. They stay around the visitor, who sees their own. The "Wildlife" switch hides them, and a city loads none of it.
+- **To add a kind,** describe its body in `site/scripts/art/beast-kinds.mjs` from openly licensed photos and the sizes in a source, give it a line in `WAYS`, and run `node site/scripts/art/beasts.mjs elk --look` with its name. Look at the picture in `.cache/beasts`, then run it without `--look` to make its file. We draw every animal ourselves, so nothing is downloaded.
 
 ## Tracks and trains
 

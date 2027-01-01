@@ -172,5 +172,32 @@
       "url": "https://github.com/linz/imagery",
       "used": "Aerial photos, and where trees stand in parks"
     }
+  ],
+  "animals": [
+    {
+      "kind": "fur-seal",
+      "source": "https://milford-sound.co.nz/about/milford-sound-wildlife",
+      "checked": "2026-12-31"
+    },
+    {
+      "kind": "tawaki",
+      "source": "https://milford-sound.co.nz/about/milford-sound-wildlife",
+      "checked": "2026-12-31"
+    },
+    {
+      "kind": "little-penguin",
+      "source": "https://milford-sound.co.nz/about/milford-sound-wildlife",
+      "checked": "2026-12-31"
+    },
+    {
+      "kind": "takahe",
+      "source": "https://milford-sound.co.nz/about/milford-sound-wildlife",
+      "checked": "2026-12-31"
+    },
+    {
+      "kind": "kea",
+      "source": "https://milford-sound.co.nz/about/milford-sound-wildlife",
+      "checked": "2026-12-31"
+    }
   ]
 }
