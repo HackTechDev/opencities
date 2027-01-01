@@ -501,10 +501,10 @@ Everyone who built something in a city can have one pet there: a duck, corgi, ch
 
 - **One pet for each person in a city,** and at most ten in a city. A new choice moves it. Parks have none, because they have their own animals.
 - **Only beside what they built themselves.** Whoever added the city can put it where visitors arrive, and there it welcomes them.
-- **Never beside** a place of worship, a memorial, a cemetery, a hospital or a private home.
+- **Never beside** a place of worship, a memorial, a cemetery, a hospital or a private home. The use and the names of a building decide that, in `explore/pet-rules.ts`. If one is missing there, add its word.
 - **The pet's words are ours.** Nobody can write their own, so nobody has to check them.
 - **Never send the issue for your person without asking.** It is posted under their name.
-- A maintainer takes a pet away by closing its issue as "not planned".
+- A maintainer takes a pet away by closing its issue as "not planned" or as a duplicate.
 
 ## Add a plant
 

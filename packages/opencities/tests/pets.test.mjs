@@ -5,10 +5,10 @@ import * as THREE from "three";
 import { bake, MADE, pack } from "../../../site/scripts/art/pets.mjs";
 import { ACTS } from "../src/engine/explore/pet-acts.ts";
 import { AT } from "../src/engine/explore/pet-glitch.ts";
-import { KINDS, quiet } from "../src/engine/explore/pet-rules.ts";
+import { KINDS, petsHere, quiet } from "../src/engine/explore/pet-rules.ts";
 import { petIn, petOf } from "../src/engine/explore/pet-shape.ts";
 import { dryOf, spotsOf } from "../src/engine/explore/pet-spots.ts";
-import { MEET, petsOf, REST, SEEN, SHOWN } from "../src/engine/explore/pets.ts";
+import { MEET, petsOf, RANGE, REST, SEEN, SHOWN } from "../src/engine/explore/pets.ts";
 
 const fileOf = (kind) => { const b = readFileSync(new URL(`../../../site/public/drive/pets/${kind}.bin`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const material = new THREE.MeshBasicMaterial();
@@ -116,7 +116,7 @@ test("a pet stands outside of its own building, off the street, and looks away f
   assert.ok(spots.length > 1 && spots.length <= 5);
   for (const [x, z] of spots) { assert.ok(!(Math.abs(x) < 10 && z < -10 && z > -30), "inside"); assert.ok(Math.abs(z) > 4.5, "on the street"); }
   const [x, z, turn] = spots[0];
-  assert.ok(Math.abs(z + 8.3) < 0.05 && Math.abs(x) < 10, "in front of the shop"); assert.ok(Math.cos(turn) > 0.99);
+  assert.ok(Math.abs(z + 7.5) < 0.05 && Math.abs(x) < 10, "in front of the shop"); assert.ok(Math.cos(turn) > 0.99);
 });
 
 test("the pet of whoever added the city waits ahead of whoever comes in, and looks at them", () => {
@@ -129,7 +129,7 @@ test("a building that isn't loaded yet has no spot yet, and one without room has
   assert.deepEqual(spotsOf("w1", town({ edge: () => 0 })), []); assert.deepEqual(spotsOf("w1", town({ reach: 20 })), []);
   assert.deepEqual(spotsOf("w1", town({ walls: () => [blocks[0], block("w9", -80, -100, 80, 60)] })), [], "deep inside another one");
   // One inside a fort waits outside of it.
-  const spots = spotsOf("w1", town({ walls: () => [blocks[0], block("w9", -14, -34, 14, -6)] })); assert.ok(spots.length); for (const [x, z] of spots) assert.ok(Math.abs(x) > 15.2 || z > -4.8 || z < -35.2);
+  const spots = spotsOf("w1", town({ walls: () => [blocks[0], block("w9", -14, -34, 14, -6)] })); assert.ok(spots.length); for (const [x, z] of spots) assert.ok(Math.abs(x) > 15.9 || z > -4.1 || z < -35.9);
 });
 
 test("nobody jokes beside a church or in the water", () => {
@@ -140,20 +140,24 @@ test("nobody jokes beside a church or in the water", () => {
   const isle = dryOf({ water: [[0, 0, 100, 0, 100, 100, 0, 100]], islands: [[40, 40, 60, 40, 60, 60, 40, 60]], land: [[-500, -500, 500, -500, 500, 500, -500, 500]] });
   assert.ok(isle(25, -25) && !isle(5, -5) && isle(-50, 0) && !isle(400, 0));
   assert.ok(quiet({ use: "place_of_worship" }) && quiet({ use: "hospital" }) && quiet({ name: "Holocaust Memorial" }) && quiet({ use: "cemetery_chapel" }) && !quiet({ use: "retail", name: "Chapel Street Shops" }) && !quiet());
+  // The map often doesn't say what a building is for.
+  for (const name of ["St. Stephen's Basilica", "Goharshad Mosque", "Atomic Bomb Dome", "Shrine of Remembrance", "Christ Church Cathedral", "Akbar's Tomb", "Wat Mahathat", "Iglesia del Carmen", "Église Saint-Paul", "清水寺", "Храм Христа Спасителя"]) assert.ok(quiet({ name }), name);
+  assert.ok(quiet({ use: "basilica" }) && quiet({ use: "attraction", name: " / Tomb of Nader Shah" }));
+  for (const name of ["Oregon Convention Center", "Palace of Westminster", "Churchill House", "Church Street Station", "Waterloo Station", "Frost Bank Tower"]) assert.ok(!quiet({ name }), name);
 });
 
 /** Someone who stands at 0, 0 of an empty square, with animals around. */
-async function square(list, { still = false, fits = () => true, welcome = "", find = (pet) => pet.spots } = {}) {
-  const added = [], stage = { add: (...o) => added.push(...o) }, calls = [], camera = new THREE.PerspectiveCamera(50, 1.6), world = { ground: () => 0, floor: () => 0, push: (p) => !fits(p.x) };
-  const g = petsOf(stage, world, { edge: () => 9 }, { clear: () => true }, {}, list, "", () => true, () => still, find, welcome, async (url) => { calls.push(url); return petIn(fileOf(url.slice(0, -4))); });
+async function square(list, { still = false, fits = () => true, edge = () => 9, welcome = "", find = (pet) => pet.spots, known } = {}) {
+  const added = [], stage = { add: (...o) => added.push(...o) }, calls = [], camera = new THREE.PerspectiveCamera(50, 1.6), world = { ground: () => 0, floor: () => 0, push: (p) => !fits(p.x, p.z) };
+  const g = petsOf(stage, world, { edge }, { clear: () => true }, {}, list, "", () => true, () => still, find, welcome, known, async (url) => { calls.push(url); return petIn(fileOf(url.slice(0, -4))); });
   const walk = async (seconds, me = { x: 0, y: 0, z: 0 }, speed = 0, seen = () => {}) => { for (let t = 0; t < seconds; t += 0.1) { g.follow(0.1, me, speed, camera); seen(g.shown()); if (t < 1) await new Promise((r) => setImmediate(r)); } };
   return { g, walk, calls, added };
 }
 const at = (x, z, by = `b${x}`, kind = "duck") => ({ by, kind, on: "w1", spots: [[x, z, 0]] });
 
 test("two never stand in one place, also when the best spot of one is blocked", async () => {
-  const { g, walk } = await square([{ by: "a", kind: "duck", spots: [[3, 3, 0], [6, 3, 0]] }, { by: "b", kind: "duck", spots: [[6, 3, 0], [9, 3, 0]] }], { fits: (x) => x !== 3 });
-  await walk(2); assert.deepEqual(g.shown().map((o) => o.x).sort(), [6, 9]); g.dispose();
+  const { g, walk } = await square([{ by: "a", kind: "duck", spots: [[3, 3, 0], [8, 3, 0]] }, { by: "b", kind: "duck", spots: [[8, 3, 0], [13, 3, 0]] }], { fits: (x) => x !== 3 });
+  await walk(2); assert.deepEqual([8, 13].map((x) => g.shown().filter((o) => Math.hypot(o.x - x, o.z - 3) <= RANGE + 0.01).length), [1, 1]); g.dispose();
 });
 
 test("only the nearest few are loaded, and a file only once", async () => {
@@ -180,10 +184,10 @@ test("nobody gets a joke who drives past, or who asked for less motion", async (
 });
 
 test("a corgi doesn't walk into a wall, and one without a free spot stays away", async () => {
-  // Nothing fits west of the animal, where its joke would take it while it looks at someone in the south.
-  const seen = [], { g, walk, added } = await square([at(0, -4, "c", "corgi")], { fits: (x) => x > -0.9 });
-  await walk(4, undefined, 0, (all) => seen.push(...all)); const body = added.find((o) => o.isSkinnedMesh);
-  assert.ok(seen.length); assert.ok(Math.abs(body.rotation.y) < 0.01, "it looks straight out, as at home"); g.dispose();
+  // A wall in the west, where its joke would take it while it looks at someone in the south.
+  const wall = -2.2, { g, walk, added } = await square([at(0, -4, "c", "corgi")], { fits: (x) => x > wall }); let joked = 0;
+  for (let i = 0; i < 300; i++) { await walk(0.1, undefined, 0); const [o] = g.shown(), body = added.find((q) => q.isSkinnedMesh); if (o?.joke == null) continue; joked++; body.updateMatrixWorld(true); assert.ok(body.skeleton.bones[0].getWorldPosition(new THREE.Vector3()).x > wall); }
+  assert.ok(joked > 50, "it found another way"); g.dispose();
   const none = await square([at(3, 3)], { fits: () => false }); await none.walk(2); assert.deepEqual(none.g.shown(), []);
 });
 
@@ -199,4 +203,39 @@ test("a pet waits until its building is there, and looks for a spot only a few t
   let asked = 0, here = false; const { g, walk } = await square([at(3, 3)], { find: (p) => { asked++; return here ? p.spots : null; } });
   await walk(4); assert.deepEqual(g.shown(), []); assert.ok(asked >= 5 && asked <= 12, `${asked} times`);
   here = true; await walk(2); assert.equal(g.shown().length, 1); const was = asked; await walk(2); assert.equal(asked, was); g.dispose();
+});
+
+test("every pet hops about near its spot, and looks at the visitor all the time, except in its joke", async () => {
+  for (const kind of KINDS) {
+    const { g, walk, added } = await square([at(0, 20, "a", kind)]), been = [], me = { x: 0, y: 0, z: 0 }; let high = 0;
+    await walk(1, me);
+    const body = added.find((o) => o.isSkinnedMesh);
+    for (let t = 0; t < 30; t += 0.1) {
+      // The visitor walks around it, too far away for a joke.
+      me.x = Math.sin(t / 8) * 20; me.z = 20 - Math.cos(t / 8) * 20; await walk(0.1, me);
+      const [o] = g.shown(), to = Math.atan2(me.x - o.x, me.z - o.z); been.push(o); high = Math.max(high, body.position.y);
+      assert.ok(Math.hypot(o.x, o.z - 20) <= RANGE + 0.01, kind); assert.ok(Math.cos(body.rotation.y - to) > 0.97, `${kind} looks away at ${t.toFixed(1)}`); assert.equal(o.joke, null);
+    }
+    assert.ok(Math.max(...been.map((o) => o.x)) - Math.min(...been.map((o) => o.x)) > 0.4, `${kind} stays where it is`); assert.ok(high > 0.1); g.dispose();
+  }
+});
+
+test("a pet never hops onto a street, into a wall, into the visitor or while it jokes", async () => {
+  const me = { x: 3, y: 0, z: 1 }, { g, walk } = await square([at(3, 3)], { edge: (x) => x - 2, fits: (x, z) => z < 3.6 }); let was = null, jokes = 0;
+  await walk(90, me, 0, ([o]) => { if (!o) return; assert.ok(o.x > 2.7 && o.z < 3.6); assert.ok(Math.hypot(o.x - me.x, o.z - me.z) > 1.4); if (o.joke !== null && was?.joke != null) { jokes++; assert.ok(o.x === was.x && o.z === was.z); } was = o; });
+  assert.ok(jokes > 50); g.dispose();
+  const calm = await square([at(3, 3)], { still: true }); await calm.walk(20); assert.deepEqual([calm.g.shown()[0].x, calm.g.shown()[0].z], [3, 3]); calm.g.dispose();
+});
+
+test("in a city that loads in squares, a pet is settled only once everything around it is there", async () => {
+  let here = false, asked = 0; const { g, walk } = await square([at(3, 3)], { find: (p) => { asked++; return here ? [[20, 3, 0]] : p.spots; }, known: () => here });
+  await walk(3); assert.deepEqual(g.shown(), []); assert.equal(asked, 1, "nothing to look at yet");
+  // Now a church is there, and it goes to the other side.
+  here = true; await walk(2); const [o] = g.shown(); assert.ok(Math.hypot(o.x - 20, o.z - 3) <= RANGE + 0.01); assert.equal(asked, 2); g.dispose();
+});
+
+test("the second map of a city shows the city's pets, without the one that welcomes people", async () => {
+  const asked = [], read = async (city) => { asked.push(city); return { list: [{ by: "a", kind: "duck", on: "start" }, { by: "b", kind: "cat", on: "w1" }], welcome: "Hello" }; };
+  assert.deepEqual((await petsHere({ id: "us/san-francisco-ocean-beach", part: "us/san-francisco" }, read)).list.map((p) => p.by), ["b"]);
+  assert.equal((await petsHere({ id: "gb/bath" }, read)).list.length, 2); assert.deepEqual(asked, ["us/san-francisco", "gb/bath"]);
 });

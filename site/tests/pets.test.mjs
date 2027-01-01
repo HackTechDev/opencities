@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { KINDS } from "../../packages/opencities/src/engine/explore/pet-rules.ts";
+import { calmIn } from "../scripts/calm.mjs";
 import { builtBy, choiceIn, formFor, MOST, petsFrom, readPets } from "../src/lib/pets.ts";
 
 const people = Array.from({ length: 12 }, (_, i) => `maker-${i}`);
@@ -43,7 +44,7 @@ test("each person has one in a city, and a new choice moves it", () => {
 test("its owner takes it home, and a maintainer takes it away", () => {
   const first = leaves("Builder", "duck", "bath", "w1");
   assert.deepEqual(now(first, leaves("Builder", "none", "bath", "start")), {});
-  assert.deepEqual(now({ ...first, state_reason: "not_planned" }), {});
+  assert.deepEqual(now({ ...first, state_reason: "not_planned" }), {}); assert.deepEqual(now({ ...first, state_reason: "duplicate" }), {});
   assert.deepEqual(now({ ...first, state: "open", state_reason: null })["gb/bath"].length, 1);
   // One that was taken away before doesn't come back, and a new one may.
   assert.deepEqual(now(first, leaves("Builder", "cat", "bath", "w2", { state_reason: "not_planned" })), {});
@@ -80,4 +81,18 @@ test("it reads every page of GitHub's list", async () => {
   const asked = [], all = Array.from({ length: 130 }, () => leaves("Stranger", "duck", "bath", "w1")); all.push(leaves("Builder", "duck", "bath", "w1"));
   const pets = await readPets(async (path) => { asked.push(path); const page = Number(new URLSearchParams(path.split("?")[1]).get("page")); return all.slice((page - 1) * 100, page * 100); }, known);
   assert.equal(asked.length, 2); assert.match(asked[0], /labels=pet&state=all/); assert.equal(pets["gb/bath"].length, 1);
+  await assert.rejects(readPets(async () => all.slice(0, 100), known), /too many/, "half a list never replaces a whole one");
+});
+
+test("no pet stays at a private home, a bridge or where people pray, whichever of a building's files says so", () => {
+  const place = { private: ["w1"], landmarks: [{ id: "w2", shape: [] }, { id: "w3" }] }, facts = { w4: { use: "church" }, w6: { name: "Tower" } };
+  const files = [["buildings", { id: "w3", name: "Town Hall" }], ["buildings", { id: "w4", name: "St Mary" }], ["buildings", { id: "w5", name: "Hall" }], ["models", { building: "w5", name: "Wuhou Shrine" }], ["models", { building: "w6", name: "Canopy", open: true }], ["models", { building: "w7", name: "Old Crossing", road: {} }], ["businesses", { id: "chapel-cafe", name: "Chapel Cafe", building: "w8" }]].map(([kind, x]) => ({ kind, x }));
+  assert.deepEqual([...calmIn(place, facts, files)].sort(), ["w1", "w2", "w4", "w5", "w6", "w7"]);
+});
+
+test("an issue gets its label even before the repository has one", () => {
+  const work = readFileSync(new URL("../../.github/workflows/pets.yml", import.meta.url), "utf8"), title = new URL(formFor({ kind: "duck", place: "gb/bath", on: "w1", name: "Bath" })).searchParams.get("title");
+  assert.ok(title.startsWith("Pet: ") && work.includes("startsWith(github.event.issue.title, 'Pet: ')")); assert.match(work, /gh label create pet/); assert.match(work, /--add-label pet/);
+  // Nothing that somebody wrote ever gets into a command.
+  assert.ok(!/run:[\s\S]*\$\{\{/.test(work.split("env:")[0].split("steps:")[1]));
 });

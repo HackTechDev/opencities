@@ -57,7 +57,7 @@ export function LeavePet({ places: all }: { places: Listed[] }) {
     const q = new URLSearchParams(location.search), user = q.get("user");
     wanted.current = { place: q.get("place"), on: q.get("on") };
     if (!user) return;
-    // The name leaves the address again, so it isn't in what we count about visits.
+    // The name leaves the address again, so nobody passes it on with a link.
     q.delete("user"); history.replaceState(history.state, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
     setName(user); void ask(user, wanted.current);
   }, [ask]);
@@ -79,7 +79,8 @@ export function LeavePet({ places: all }: { places: Listed[] }) {
             <input value={name} onChange={(e) => setName(e.target.value)} aria-label={t("pets.who")} placeholder={t("pets.who")} dir="ltr" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={40} className={`${FIELD} ph-no-capture flex-1 basis-60 rtl:text-end`} />
             <button disabled={state === "asking"} className="min-h-12 rounded-lg bg-[#0b5cad] px-5 font-semibold whitespace-nowrap text-white hover:brightness-110 max-sm:flex-1">{t("pets.show")}</button>
           </form>
-          <div role="status" className="grid gap-3 empty:hidden">
+          <div role="status" className="grid gap-3 empty:-mt-3">
+            {found && found.built.length > 0 && <p className="sr-only">{t("pets.where")}</p>}
             {state === "failed" && <p>{t("walk.failed")}</p>}
             {found && !found.built.length && <p>{t("pets.nothing", { user: found.user })} <Link href={addressIn(language, "/contribute")} className="text-link underline">{t("contribute")}</Link></p>}
           </div>
@@ -102,7 +103,7 @@ export function LeavePet({ places: all }: { places: Listed[] }) {
               {on && (
                 <div className="grid gap-2 border-t border-line pt-5">
                   <p className="text-xl font-semibold wrap-anywhere">{kindName(kind)} · {place.name} · <bdi>{spotName(on)}</bdi></p>
-                  <p className="max-w-2xl text-muted">{t("pets.send.text")}</p>
+                  <p className="max-w-2xl text-muted">{t("pets.send.text")} {t("pets.send.as", { user: found!.user })}</p>
                   <a href={formFor({ kind, place: at, on, name: english })} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center justify-center gap-2.5 rounded-lg bg-[#f3c56b] px-6 py-2 text-center text-xl font-semibold text-black hover:brightness-105 sm:justify-self-start">{t("pets.send")}<span aria-hidden className="rtl:-scale-x-100">→</span></a>
                 </div>
               )}

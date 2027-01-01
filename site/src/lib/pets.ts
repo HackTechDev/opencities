@@ -45,8 +45,8 @@ export function petsFrom(issues: PetIssue[], known: Known): Record<string, Pet[]
     if (!choice || !id || pull_request || user?.type !== "User") continue;
     const who = user.login.toLowerCase(), pets = cities.get(id) ?? new Map<string, Pet>();
     cities.set(id, pets);
-    // A maintainer takes a pet away by closing its issue as "not planned".
-    if (!choice.kind || (state === "closed" && state_reason === "not_planned")) { pets.delete(who); continue; }
+    // A maintainer takes a pet away by closing its issue as "not planned", or as a duplicate.
+    if (!choice.kind || (state === "closed" && state_reason && state_reason !== "completed")) { pets.delete(who); continue; }
     if (!built.has(who)) built.set(who, builtBy(who, known));
     // Only beside what they built themselves, and only who added the city can have one where people come in.
     const own = built.get(who)!.find((b) => b.id === id);
@@ -62,7 +62,9 @@ export function petsFrom(issues: PetIssue[], known: Known): Record<string, Pet[]
 /** Reads every choice from GitHub, a hundred at a time. */
 export async function readPets(ask: <T>(path: string) => Promise<T>, known: Known): Promise<Record<string, Pet[]>> {
   const all = new Map<number, PetIssue>();
-  for (let page = 1; page <= 100; page++) {
+  for (let page = 1; ; page++) {
+    // Half a list would take pets away, so then the last good one stays.
+    if (page > 200) throw new Error("There are too many pets to read");
     const some = await ask<PetIssue[]>(`issues?labels=pet&state=all&sort=created&direction=asc&per_page=100&page=${page}`);
     for (const i of some) all.set(i.number, i);
     if (some.length < 100) break;

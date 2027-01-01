@@ -5,7 +5,7 @@ import type { MapData } from "./walkers.ts";
 export type Spot = [x: number, z: number, turn: number];
 type Point = [x: number, z: number];
 /** Meters that a pet keeps from a quiet building, from the wall of its own one, and from every other wall, so its joke has room. A building in a narrow court or inside a fort has no room at its own wall, so its pet waits farther out. */
-const KEEP = 25, OUT = [1.7, 4, 7, 11, 16, 22, 30, 40, 52], ROOM = 1.3;
+const KEEP = 25, OUT = [2.5, 4.5, 7, 11, 16, 22, 30, 40, 52], ROOM = 1.95;
 
 const inside = (ring: Point[], [x, z]: Point) => ring.reduce((odd, a, i) => { const b = ring[(i + 1) % ring.length]; return a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0] ? !odd : odd; }, false);
 const toWall = (ring: Point[], [x, z]: Point) => Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz); }));
@@ -51,12 +51,12 @@ function look(on: string, out: number, all: Solid[], { edge, dry, quiet, start, 
   // Only the walls around these spots matter.
   const x0 = Math.min(...spots.map((s) => s.p[0])) - KEEP, x1 = Math.max(...spots.map((s) => s.p[0])) + KEEP, z0 = Math.min(...spots.map((s) => s.p[1])) - KEEP, z1 = Math.max(...spots.map((s) => s.p[1])) + KEEP;
   const near = all.filter(({ box: { min, max } }) => max.x > x0 && min.x < x1 && max.z > z0 && min.z < z1).map((s) => ({ s, ring: ringOf(s), still: Boolean(s.id) && quiet(s.id) }));
-  const free = (p: Point) => Math.max(Math.abs(p[0]), Math.abs(p[1])) < reach - 15 && edge(...p) > 0.5 && dry(...p) && near.every(({ s: { box: { min, max } }, ring, still }) => {
+  const free = (p: Point) => Math.max(Math.abs(p[0]), Math.abs(p[1])) < reach - 15 && edge(...p) > 0.8 && dry(...p) && near.every(({ s: { box: { min, max } }, ring, still }) => {
     const far = Math.max(min.x - p[0], p[0] - max.x, min.z - p[1], p[1] - max.z);
     if (far > (still ? KEEP : ROOM)) return true;
     return toWall(ring, p) > (still ? KEEP : ROOM) && !inside(ring, p);
   });
   const best: typeof spots = [];
-  for (const s of spots.sort((a, b) => a.worth - b.worth)) { if (best.length === 5) break; if (best.every((o) => Math.hypot(o.p[0] - s.p[0], o.p[1] - s.p[1]) > 3) && free(s.p)) best.push(s); }
+  for (const s of spots.sort((a, b) => a.worth - b.worth)) { if (best.length === 5) break; if (best.every((o) => Math.hypot(o.p[0] - s.p[0], o.p[1] - s.p[1]) > 4) && free(s.p)) best.push(s); }
   return best.map(({ p: [x, z], turn }) => [x, z, turn]);
 }
