@@ -91,42 +91,5 @@
       "id": "w1471478889",
       "name": "Roof - half walls"
     }
-  ],
-  "animals": [
-    {
-      "kind": "snow-leopard",
-      "source": "https://en.wikipedia.org/wiki/Shey_Phoksundo_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "bharal",
-      "source": "https://en.wikipedia.org/wiki/Shey_Phoksundo_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "musk-deer",
-      "source": "https://en.wikipedia.org/wiki/Shey_Phoksundo_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "wolf",
-      "source": "https://en.wikipedia.org/wiki/Shey_Phoksundo_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "tahr",
-      "source": "https://en.wikipedia.org/wiki/Shey_Phoksundo_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "goral",
-      "source": "https://en.wikipedia.org/wiki/Shey_Phoksundo_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "asian-black-bear",
-      "source": "https://en.wikipedia.org/wiki/Shey_Phoksundo_National_Park",
-      "checked": "2027-01-01"
-    }
   ]
 }

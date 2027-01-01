@@ -166,32 +166,5 @@
       "url": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
       "used": "Satellite photo of March 18, 2022"
     }
-  ],
-  "animals": [
-    {
-      "kind": "tahr",
-      "source": "https://ntb.gov.np/en/national-parks-of-nepal",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "musk-deer",
-      "source": "https://ntb.gov.np/en/national-parks-of-nepal",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "goral",
-      "source": "https://ntb.gov.np/en/national-parks-of-nepal",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "snow-leopard",
-      "source": "https://ntb.gov.np/en/national-parks-of-nepal",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "wolf",
-      "source": "https://ntb.gov.np/en/national-parks-of-nepal",
-      "checked": "2026-12-31"
-    }
   ]
 }

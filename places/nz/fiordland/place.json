@@ -172,32 +172,5 @@
       "url": "https://github.com/linz/imagery",
       "used": "Aerial photos, and where trees stand in parks"
     }
-  ],
-  "animals": [
-    {
-      "kind": "fur-seal",
-      "source": "https://milford-sound.co.nz/about/milford-sound-wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "tawaki",
-      "source": "https://milford-sound.co.nz/about/milford-sound-wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "takahe",
-      "source": "https://milford-sound.co.nz/about/milford-sound-wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "red-deer",
-      "source": "https://www.doc.govt.nz/parks-and-recreation/things-to-do/hunting/where-to-hunt/fiordland/fiordland-hunting/what-to-hunt",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "chamois",
-      "source": "https://www.doc.govt.nz/parks-and-recreation/things-to-do/hunting/where-to-hunt/fiordland/fiordland-hunting/what-to-hunt",
-      "checked": "2027-01-01"
-    }
   ]
 }

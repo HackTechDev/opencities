@@ -106,32 +106,5 @@
       "url": "https://www.openstreetmap.org/copyright",
       "used": "Buildings, streets, water, parks"
     }
-  ],
-  "animals": [
-    {
-      "kind": "macaque",
-      "source": "https://www.thainationalparks.com/doi-inthanon-national-park/wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "goral",
-      "source": "https://www.thainationalparks.com/doi-inthanon-national-park/wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "serow",
-      "source": "https://www.thainationalparks.com/doi-inthanon-national-park/wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "asian-black-bear",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/15080",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "langur",
-      "source": "https://www.thainationalparks.com/doi-inthanon-national-park/wildlife",
-      "checked": "2027-01-01"
-    }
   ]
 }

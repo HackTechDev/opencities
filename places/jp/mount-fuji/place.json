@@ -167,32 +167,5 @@
       "url": "https://maps.gsi.go.jp/development/ichiran.html",
       "used": "Aerial photos"
     }
-  ],
-  "animals": [
-    {
-      "kind": "sika-deer",
-      "source": "https://mfri.repo.nii.ac.jp/records/2000189",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "serow",
-      "source": "https://mfri.repo.nii.ac.jp/records/2000189",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "red-fox",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=5219243&geoDistance=35.425,138.745,16.8km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "wild-boar",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=7705930&geoDistance=35.425,138.745,16.8km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "asian-black-bear",
-      "source": "https://sfc.jp/information/manabi/monitoring/animal/2018.html",
-      "checked": "2027-01-01"
-    }
   ]
 }

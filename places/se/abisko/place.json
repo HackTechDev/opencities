@@ -187,32 +187,5 @@
       "url": "https://registry.opendata.aws/dataforgood-fb-forestsv2/",
       "used": "Tree positions and heights derived from filtered canopy data; a subset of trees is shown, with estimated crown shapes"
     }
-  ],
-  "animals": [
-    {
-      "kind": "reindeer",
-      "source": "https://en.wikipedia.org/wiki/Abisko_National_Park",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "moose",
-      "source": "https://en.wikipedia.org/wiki/Abisko_National_Park",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "lynx",
-      "source": "https://en.wikipedia.org/wiki/Abisko_National_Park",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "wolverine",
-      "source": "https://en.wikipedia.org/wiki/Abisko_National_Park",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "red-fox",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=5219243&geoDistance=68.33,18.82,10.8km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2026-12-31"
-    }
   ]
 }

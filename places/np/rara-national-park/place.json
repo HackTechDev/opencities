@@ -87,37 +87,5 @@
     {"id":"w582800519","name":"Rara National Park Office"},
     {"id":"w595204590","name":"Murma"},
     {"id":"w755106274","name":"Ward Office Ruma"}
-  ],
-  "animals": [
-    {
-      "kind": "musk-deer",
-      "source": "https://en.wikipedia.org/wiki/Rara_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "asian-black-bear",
-      "source": "https://en.wikipedia.org/wiki/Rara_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "tahr",
-      "source": "https://en.wikipedia.org/wiki/Rara_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "langur",
-      "source": "https://en.wikipedia.org/wiki/Rara_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "macaque",
-      "source": "https://en.wikipedia.org/wiki/Rara_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "dhole",
-      "source": "https://en.wikipedia.org/wiki/Rara_National_Park",
-      "checked": "2027-01-01"
-    }
   ]
 }

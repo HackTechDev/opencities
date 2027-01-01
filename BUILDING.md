@@ -470,7 +470,7 @@ The wild animals of national parks are our own shapes, drawn from a skeleton in 
 - **Look where people start.** Animals that are only somewhere on the map are never found. The first group stands 25 to 50 m from the start, to the side, where no ridge hides it.
 - **Don't send everybody to the water.** Animals do gather there, but if all of them come, the meadows are empty and it looks staged. At most one group in four (`TURNS` in `beasts.ts`), each at its own spot, looks like a real day.
 - **Test with many random numbers.** The animals choose by chance, and one lucky run hid a pony that put a foot in the lake. `SEED=11` before the test command changes the chances. Try about forty after a change to how they move.
-- **Towns inside a park need their own rule.** In Banff a grizzly first slept beside a hotel. Bears, wolves and cats now keep 42 m from houses, the others 20 m, and seals and penguins 8 m.
+- **Towns inside a park need their own rule.** In a trial in Banff, a grizzly slept beside a hotel. Bears, wolves and cats now keep 42 m from houses, the others 20 m, and seals and penguins 8 m.
 - **Fur is duller than its color.** Under our warm sun a brown from a photo came out orange, so the shader takes some color out.
 - **Make the files again after every change to the scripts:** `node site/scripts/art/beasts.mjs`, about half a minute for all of them. Once only some were made again, and the others grazed with their mouths in the air. A test now finds old measures, but not old colors.
 

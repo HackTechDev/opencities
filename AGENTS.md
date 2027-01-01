@@ -353,7 +353,7 @@ Granite, sandstone and limestone look nothing alike, so a place says which its m
 
 ## Wild animals in a park
 
-People who roam in a national park meet its best-known wild animals: elk in Banff, rhinos in Chitwan, seals in Fiordland. List them in `place.json`, the best known first:
+People who roam in some national parks meet the best-known wild animals: mule deer in Yosemite, rhinos in Chitwan, guanacos in Torres del Paine. To add them to another park, list them in its `place.json`, the best known first:
 
 ```json
 "animals": [

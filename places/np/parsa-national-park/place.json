@@ -182,42 +182,5 @@
       "url": "https://datacatalog.worldbank.org/search/dataset/0065626/climate-change-knowledge-portal-observed-climate-data-era5-0-25-degree",
       "used": "Average rain and warmth, for how wild grass looks"
     }
-  ],
-  "animals": [
-    {
-      "kind": "elephant",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14339",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "tiger",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14339",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "gaur",
-      "source": "https://en.wikipedia.org/wiki/Parsa_National_Park",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "chital",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14339",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "sloth-bear",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14339",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "sambar",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14339",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "hyena",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14339",
-      "checked": "2027-01-01"
-    }
   ]
 }

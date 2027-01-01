@@ -234,32 +234,5 @@
     ],
     "facing": 285,
     "rise": 0.05
-  },
-  "animals": [
-    {
-      "kind": "red-deer",
-      "source": "https://visit-exmoor.co.uk/things-to-do/wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "exmoor-pony",
-      "source": "https://visit-exmoor.co.uk/things-to-do/wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "roe-deer",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=5220126&geoDistance=51.15,-3.65,18km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "red-fox",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=5219243&geoDistance=51.15,-3.65,18km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "fallow-deer",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=5220136&geoDistance=51.15,-3.65,18km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2027-01-01"
-    }
-  ]
+  }
 }

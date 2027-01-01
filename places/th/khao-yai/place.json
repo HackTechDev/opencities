@@ -128,42 +128,5 @@
       "url": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
       "used": "Aerial photos"
     }
-  ],
-  "animals": [
-    {
-      "kind": "elephant",
-      "source": "https://khaoyainationalpark.com/en/discover/fauna/mammals",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "macaque",
-      "source": "https://khaoyainationalpark.com/en/discover/fauna/mammals",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "sambar",
-      "source": "https://khaoyainationalpark.com/en/discover/fauna/mammals",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "gaur",
-      "source": "https://khaoyainationalpark.com/en/discover/fauna/mammals",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "muntjac",
-      "source": "https://khaoyainationalpark.com/en/discover/fauna/mammals",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "dhole",
-      "source": "https://khaoyainationalpark.com/en/discover/fauna/mammals",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "asian-black-bear",
-      "source": "https://khaoyainationalpark.com/en/discover/fauna/mammals",
-      "checked": "2026-12-31"
-    }
   ]
 }

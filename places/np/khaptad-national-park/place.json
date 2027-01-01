@@ -97,42 +97,5 @@
       "id": "w480999251",
       "name": "Khaptad Restaurant 2"
     }
-  ],
-  "animals": [
-    {
-      "kind": "asian-black-bear",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14332",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "musk-deer",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14332",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "langur",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14332",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "goral",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14332",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "macaque",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14332",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "wild-boar",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14332",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "red-fox",
-      "source": "https://www.keybiodiversityareas.org/site/factsheet/14332",
-      "checked": "2027-01-01"
-    }
   ]
 }

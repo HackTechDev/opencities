@@ -176,32 +176,5 @@
       "url": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
       "used": "Aerial photos, and where trees stand in parks"
     }
-  ],
-  "animals": [
-    {
-      "kind": "elk",
-      "source": "https://www.nps.gov/grca/learn/nature/mammals.htm",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "mule-deer",
-      "source": "https://www.nps.gov/grca/learn/nature/mammals.htm",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "bighorn",
-      "source": "https://www.nps.gov/grca/learn/nature/mammals.htm",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "mountain-lion",
-      "source": "https://www.nps.gov/grca/learn/nature/mammals.htm",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "javelina",
-      "source": "https://www.nps.gov/grca/learn/nature/mammals.htm",
-      "checked": "2026-12-31"
-    }
   ]
 }

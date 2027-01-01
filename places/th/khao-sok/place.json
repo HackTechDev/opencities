@@ -76,37 +76,5 @@
       "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
       "used": "Ground heights"
     }
-  ],
-  "animals": [
-    {
-      "kind": "elephant",
-      "source": "https://en.wikipedia.org/wiki/Khao_Sok_National_Park",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "gaur",
-      "source": "https://en.wikipedia.org/wiki/Khao_Sok_National_Park",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "long-tailed-macaque",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=2436603&geoDistance=9.02,98.7255,13.2km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "sun-bear",
-      "source": "https://en.wikipedia.org/wiki/Khao_Sok_National_Park",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "tapir",
-      "source": "https://en.wikipedia.org/wiki/Khao_Sok_National_Park",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "dusky-langur",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=2436535&geoDistance=9.02,98.7255,13.2km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2026-12-31"
-    }
   ]
 }

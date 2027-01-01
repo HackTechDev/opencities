@@ -159,37 +159,5 @@
     {"id":"n2684623547","name":"Mount Rundle","wikidata":"Q3322071","names":{"es":"Monte Rundle","fr":"Mont Rundle","ja":"ランドル山","de":"Mount Rundle"}},
     {"id":"w24823892","name":"Banff Gondola"},
     {"id":"w226594257","name":"Banff Park Museum"}
-  ],
-  "animals": [
-    {
-      "kind": "elk",
-      "source": "https://www.banfflakelouise.com/banff-national-park/wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "bighorn",
-      "source": "https://www.banfflakelouise.com/banff-national-park/wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "grizzly",
-      "source": "https://www.banfflakelouise.com/banff-national-park/wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "black-bear",
-      "source": "https://www.banfflakelouise.com/banff-national-park/wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "moose",
-      "source": "https://www.banfflakelouise.com/banff-national-park/wildlife",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "wolf",
-      "source": "https://www.banfflakelouise.com/banff-national-park/wildlife",
-      "checked": "2026-12-31"
-    }
   ]
 }

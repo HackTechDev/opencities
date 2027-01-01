@@ -95,32 +95,5 @@
       "id": "w249485773",
       "name": "Mundu Home Stay"
     }
-  ],
-  "animals": [
-    {
-      "kind": "tahr",
-      "source": "https://ntb.gov.np/en/national-parks-of-nepal",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "langur",
-      "source": "https://ntb.gov.np/en/national-parks-of-nepal",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "musk-deer",
-      "source": "https://ntb.gov.np/en/national-parks-of-nepal",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "snow-leopard",
-      "source": "https://ntb.gov.np/en/national-parks-of-nepal",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "asian-black-bear",
-      "source": "https://ntb.gov.np/en/national-parks-of-nepal",
-      "checked": "2026-12-31"
-    }
   ]
 }

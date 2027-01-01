@@ -109,32 +109,5 @@
       "url": "https://www.openstreetmap.org/copyright",
       "used": "Buildings, streets, water, parks"
     }
-  ],
-  "animals": [
-    {
-      "kind": "stump-tailed-macaque",
-      "source": "https://en.wikipedia.org/wiki/Mu_Ko_Chang_National_Park",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "muntjac",
-      "source": "https://en.wikipedia.org/wiki/Mu_Ko_Chang_National_Park",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "macaque",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=4267148&geoDistance=12.07,102.33,15.6km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "water-monitor",
-      "source": "https://en.wikipedia.org/wiki/Mu_Ko_Chang_National_Park",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "long-tailed-macaque",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=2436603&geoDistance=12.07,102.33,15.6km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2026-12-31"
-    }
   ]
 }

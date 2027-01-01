@@ -152,42 +152,5 @@
       "url": "https://geoservices.ign.fr/bdortho",
       "used": "Aerial photos, and where trees stand in parks"
     }
-  ],
-  "animals": [
-    {
-      "kind": "chamois",
-      "source": "https://www.serre-chevalier.com/en/activities/fauna-and-flora",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "ibex",
-      "source": "https://www.serre-chevalier.com/en/activities/fauna-and-flora",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "red-fox",
-      "source": "https://www.serre-chevalier.com/en/activities/fauna-and-flora",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "roe-deer",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=5220126&geoDistance=44.96,6.34,10.8km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "wolf",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=5219173&geoDistance=44.96,6.34,10.8km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2026-12-31"
-    },
-    {
-      "kind": "red-deer",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=2440958&geoDistance=44.96,6.34,10.8km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2027-01-01"
-    },
-    {
-      "kind": "wild-boar",
-      "source": "https://api.gbif.org/v1/occurrence/search?taxonKey=7705930&geoDistance=44.96,6.34,10.8km&license=CC0_1_0&license=CC_BY_4_0&year=2000,2026&occurrenceStatus=PRESENT&limit=0",
-      "checked": "2027-01-01"
-    }
   ]
 }
