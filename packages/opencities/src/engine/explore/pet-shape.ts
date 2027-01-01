@@ -1,11 +1,11 @@
 import * as THREE from "three";
 
-/** What a file says about its animal. A part is named by its joint, such as "#3". `site/scripts/art/mascots.mjs` writes it. */
+/** What a file says about its animal. A part is named by its joint, such as "#3". `site/scripts/art/pets.mjs` writes it. */
 type Said = { unit: number; sizes: [corners: number, points: number]; parts: unknown; nodes: { up: number; at: number[]; turn: number[]; size: number[]; /** Never drawn, like the legs of somebody in a helmet. */ off?: boolean; skin?: [from: number, count: number]; rig?: Record<string, unknown> }[] };
-export type MascotFile = Said & { position: Int16Array; normal: Int8Array; color: Uint8Array; index: Uint16Array };
+export type PetFile = Said & { position: Int16Array; normal: Int8Array; color: Uint8Array; index: Uint16Array };
 
 /** Reads an animal's file. */
-export function mascotIn(file: ArrayBuffer): MascotFile {
+export function petIn(file: ArrayBuffer): PetFile {
   const long = new DataView(file).getUint32(0, true), said = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long))) as Said, [n, points] = said.sizes, at = 4 + long;
   return { ...said, position: new Int16Array(file, at, n * 4), normal: new Int8Array(file, at + n * 8, n * 4), color: new Uint8Array(file, at + n * 12, n * 4), index: new Uint16Array(file, at + n * 16, points) };
 }
@@ -54,7 +54,7 @@ class Joints extends THREE.Skeleton {
 }
 
 /** One animal from its file: its mesh, and its parts by name, ready for a joke. */
-export function mascotOf<Body>(file: MascotFile, material: THREE.Material) {
+export function petOf<Body>(file: PetFile, material: THREE.Material) {
   const geometry = new THREE.BufferGeometry(), position = file.position.slice(), places = new THREE.BufferAttribute(position, 4), color = file.color.slice(), colors = new THREE.BufferAttribute(color, 4, true), { unit } = file;
   // three.js reads only three numbers of a position. The paint reads the joint from the fourth.
   geometry.setAttribute("position", places); geometry.setAttribute("aPlace", places);

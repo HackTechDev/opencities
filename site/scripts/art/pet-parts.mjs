@@ -1,4 +1,4 @@
-// What several guide animals share: how to put them together, their eyes and their hats. mascot-shapes.mjs, mascot-athletes.mjs and mascot-glitcher.mjs use it.
+// What several pets share: how to put them together, their eyes and their hats. pet-shapes.mjs, pet-athletes.mjs and pet-glitcher.mjs use it.
 import * as THREE from "three";
 
 export const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), dark = new THREE.MeshStandardMaterial({ color: "#1d1512", roughness: 0.12 }), shine = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 });

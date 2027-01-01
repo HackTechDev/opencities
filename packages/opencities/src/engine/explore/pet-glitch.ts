@@ -1,8 +1,8 @@
-import type { Eye, Googly, Joint } from "./mascot-shape.ts";
-import { blink, during, ease, mix, out, part, squash, TAU, wobble } from "./mascot-time.ts";
+import type { Eye, Googly, Joint } from "./pet-shape.ts";
+import { blink, during, ease, mix, out, part, squash, TAU, wobble } from "./pet-time.ts";
 
 // What the capybara does, or rather what happens to it. It looks like a broken game on purpose: a ladybug presses a red button, and each time something else goes wrong. Nothing here is a real error. Every joint only follows the time, like in the other jokes.
-// site/scripts/art/mascot-glitcher.mjs makes its shape.
+// site/scripts/art/pet-glitcher.mjs makes its shape.
 type Capybara = { root: Joint; flip: Joint; whole: Joint; body: Joint; trunk: Joint; head: Joint; mouth: Joint; eyes: Eye[]; ears: Joint[]; stalk: Joint; arms: Joint[]; legs: Joint[]; cap: Joint; spin: Joint; broken: Joint[]; ring: Joint; dots: Joint[]; dust: Joint[]; waves: Joint[]; stand: Joint; button: Joint; bug: Joint; face: Joint; grin: Joint; peeks: Googly[] };
 
 /** When each thing goes wrong, in seconds. To tune the joke, change these. `pose`, `sink`, `blocks`, `fling` and `own` begin with a press of the button. */

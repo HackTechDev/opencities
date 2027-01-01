@@ -96,6 +96,33 @@ export function arrowOf() {
   };
 }
 
+/** A few words in a white bubble, such as a welcome. */
+export function speechOf(text: string) {
+  const sprite = new THREE.Sprite(over()), canvas = document.createElement("canvas"), g = canvas.getContext("2d")!, font = "600 46px system-ui, sans-serif", edge = 14, high = 92, still = matchMedia("(prefers-reduced-motion: reduce)");
+  g.font = font;
+  const wide = Math.ceil(g.measureText(text).width) + 64;
+  canvas.width = wide + edge * 2; canvas.height = high + 24 + edge * 2;
+  // Changing the size clears what was set.
+  g.font = font; g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 10; g.shadowOffsetY = 4; g.fillStyle = "#fff";
+  g.beginPath(); g.roundRect(edge, edge, wide, high, 34);
+  const x = canvas.width / 2, y = edge + high - 1;
+  g.moveTo(x + 18, y); g.lineTo(x, y + 24); g.lineTo(x - 18, y); g.fill();
+  g.shadowColor = "transparent"; g.fillStyle = "#111"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, x, edge + high / 2 + 2);
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.NoColorSpace;
+  sprite.material.map = map; sprite.center.set(0.5, edge / canvas.height); sprite.renderOrder = 24; sprite.visible = false;
+  return {
+    sprite,
+    /** `age` is how many seconds ago it began, or null before that, and `long` how many it stays. */
+    step(head: THREE.Vector3, eye: THREE.Vector3, age: number | null, long: number, scale = 1) {
+      sprite.visible = age !== null && age < long;
+      if (!sprite.visible) return;
+      const tall = Math.max(0.3, eye.distanceTo(head) * NAME * 1.5 * scale) * (still.matches ? 1 : Math.max(0.01, Math.min(1, age! / 0.18) + Math.sin(Math.min(1, age! / 0.4) * Math.PI) * 0.12));
+      sprite.scale.set((tall * canvas.width) / canvas.height, tall, 1); sprite.position.copy(head); sprite.material.opacity = Math.min(1, (long - age!) / 0.5);
+    },
+    dispose() { sprite.removeFromParent(); map.dispose(); sprite.material.dispose(); },
+  };
+}
+
 /** A name over someone's head. */
 export function labelOf() {
   const sprite = new THREE.Sprite(over());

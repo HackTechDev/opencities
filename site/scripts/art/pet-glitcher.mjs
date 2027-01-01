@@ -1,7 +1,7 @@
-// A guide animal that looks as if the game had gone wrong: a capybara that stays calm while everything about it breaks. A ladybug, a real bug, does it on purpose with a red button. explore/mascot-glitch.ts says what goes wrong and when.
+// A pet that looks as if the game had gone wrong: a capybara that stays calm while everything about it breaks. A ladybug, a real bug, does it on purpose with a red button. explore/pet-glitch.ts says what goes wrong and when.
 import * as THREE from "three";
-import { clay, egg, onSkin, rod } from "./mascot-clay.mjs";
-import { eye, googly, joint, mesh, plain, puff, seam, sharp, smooth } from "./mascot-parts.mjs";
+import { clay, egg, onSkin, rod } from "./pet-clay.mjs";
+import { eye, googly, joint, mesh, plain, puff, seam, sharp, smooth } from "./pet-parts.mjs";
 
 const both = [1, -1];
 

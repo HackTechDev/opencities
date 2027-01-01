@@ -1,7 +1,7 @@
-// Two guide animals that do sports: a turtle that is too fast for its shell, and a pig that is strong until lunch. Made like those in mascot-shapes.mjs.
+// Two pets that do sports: a turtle that is too fast for its shell, and a pig that is strong until lunch. Made like those in pet-shapes.mjs.
 import * as THREE from "three";
-import { clay, cut, egg, rod } from "./mascot-clay.mjs";
-import { dark, eye, joint, mesh, plain, puff, seam, sharp, shine, smooth } from "./mascot-parts.mjs";
+import { clay, cut, egg, rod } from "./pet-clay.mjs";
+import { dark, eye, joint, mesh, plain, puff, seam, sharp, shine, smooth } from "./pet-parts.mjs";
 
 const both = [1, -1];
 /** A mouth that smiles, and one that gasps. */

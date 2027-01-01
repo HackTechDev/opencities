@@ -1,7 +1,7 @@
-import type { Eye, Joint, Skin } from "./mascot-shape.ts";
-import { blink, clamp, during, ease, mix, out, part, squash, TAU, wobble } from "./mascot-time.ts";
+import type { Eye, Joint, Skin } from "./pet-shape.ts";
+import { blink, clamp, during, ease, mix, out, part, squash, TAU, wobble } from "./pet-time.ts";
 
-// What the turtle and the pig do. site/scripts/art/mascot-athletes.mjs makes their shapes.
+// What the turtle and the pig do. site/scripts/art/pet-athletes.mjs makes their shapes.
 type Turtle = { root: Joint; body: Joint; head: Joint; face: Skin; smile: Joint; gasp: Joint; eyes: Eye[]; goggles: Joint; arms: Joint[]; legs: Joint[]; whirl: Joint; shell: Joint; trail: Joint; steam: Joint[]; dust: Joint[] };
 type Arm = { up: Joint; big: Joint; fore: Joint; thick: Joint };
 type Pig = { root: Joint; turn: Joint; body: Joint; fat: Joint; fit: Joint; head: Joint; face: Skin; snout: Joint; jaw: Joint; smile: Joint; cheeks: Joint[]; eyes: Eye[]; ears: Joint[]; sweat: Joint; arms: Arm[]; legs: Joint[]; tail: Joint; belt: Joint; halves: Joint[]; buckle: Joint; hotdog: Joint; bites: Joint[]; drool: Joint; burp: Joint };

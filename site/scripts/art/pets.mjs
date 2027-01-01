@@ -1,11 +1,11 @@
-// Makes the files of the guide animals, from our own code and with nobody else's models: node site/scripts/art/mascots.mjs, or with names such as `pig` for only those.
-// Each becomes one light shape with joints, in site/public/drive/mascots/. explore/mascot-shape.ts reads it, and explore/mascot-acts.ts moves the joints.
+// Makes the files of the pets, from our own code and with nobody else's models: node site/scripts/art/pets.mjs, or with names such as `pig` for only those.
+// Each becomes one light shape with joints, in site/public/drive/pets/. explore/pet-shape.ts reads it, and explore/pet-acts.ts moves the joints.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { MeshoptSimplifier } from "meshoptimizer";
 import * as THREE from "three";
-import { pig, turtle } from "./mascot-athletes.mjs";
-import { capybara } from "./mascot-glitcher.mjs";
-import * as SHAPES from "./mascot-shapes.mjs";
+import { pig, turtle } from "./pet-athletes.mjs";
+import { capybara } from "./pet-glitcher.mjs";
+import * as SHAPES from "./pet-shapes.mjs";
 
 /** What makes each of them. */
 export const MADE = { duck: SHAPES.duck, corgi: SHAPES.corgi, chick: SHAPES.star, frog: SHAPES.frog, cat: SHAPES.cat, turtle, pig, capybara };
@@ -68,7 +68,7 @@ export function pack({ nodes, parts, position, normal, color, joint, index }) {
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  const folder = new URL("../../public/drive/mascots/", import.meta.url).pathname;
+  const folder = new URL("../../public/drive/pets/", import.meta.url).pathname;
   mkdirSync(folder, { recursive: true });
   for (const [file, make] of Object.entries(MADE).filter(([k]) => process.argv.length < 3 || process.argv.includes(k))) {
     const shape = bake(make()), data = pack(shape);

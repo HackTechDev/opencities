@@ -8,6 +8,7 @@ import sharp from "sharp";
 import { area, project } from "../../packages/opencities/src/builder/geo.mjs";
 import { LANGUAGES as OTHERS } from "../../packages/opencities/src/builder/languages.mjs";
 import { isImported } from "../../packages/opencities/src/changed.mjs";
+import { quiet } from "../../packages/opencities/src/engine/explore/pet-rules.ts";
 import { withLook } from "../../packages/opencities/src/look.mjs";
 import { PHOTO_BANDS } from "../../packages/opencities/src/engine/scenery-format.mjs";
 import { prepareScenery } from "./scenery.mjs";
@@ -137,8 +138,12 @@ for (const [id, folder] of here) {
   const city = place.part ?? place.id;
   if (preview && place.id !== id) throw new Error(`Expected Bay preview place ${id}, found ${place.id}`);
   const read = (kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).map((f) => json(join(folder, kind, f))) : []);
+  /** Where no pet can stay: private homes, where people pray, mourn or are ill, and what has no wall to stand at, such as a bridge. */
+  const said = existsSync(join(folder, "facts.json")) ? json(join(folder, "facts.json")) : {}, bridges = new Set((place.landmarks ?? []).filter((l) => l.shape).map((l) => l.id)), calm = (b) => place.private?.includes(b) || bridges.has(b) || quiet(said[b]);
   // What each contributed file is called, so a pull request's certificate can name what it changed.
-  for (const kind of ["buildings", "bridges", "businesses", "models"]) if (existsSync(join(folder, kind))) for (const f of readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json"))) { const x = json(join(folder, kind, f)); works[`${city}/${kind}/${f.slice(0, -5)}`] = { name: x.name, id: kind === "models" ? x.building : x.id ?? f, size: x.faces?.reduce((n, q) => n + q.length, 0) ?? x.sections?.length ?? 0, by: x.by, ...(isImported(x) && { imported: true }) }; }
+  for (const kind of ["buildings", "bridges", "businesses", "models"]) if (existsSync(join(folder, kind))) for (const f of readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json"))) { const x = json(join(folder, kind, f)); if (x.open || x.road) bridges.add(x.building); works[`${city}/${kind}/${f.slice(0, -5)}`] = { name: x.name, id: kind === "models" ? x.building : x.id ?? f, size: x.faces?.reduce((n, q) => n + q.length, 0) ?? x.sections?.length ?? 0, by: x.by, ...(isImported(x) && { imported: true }), ...((kind === "buildings" || kind === "models") && calm(kind === "models" ? x.building : x.id) && { calm: true }) }; }
+  // A bridge can be a model and have a file with its height, which was read before the model.
+  for (const [path, w] of Object.entries(works)) if (path.startsWith(`${city}/`) && /\/(buildings|models)\//.test(path) && bridges.has(w.id)) w.calm = true;
   const areaInfo = { id, name: place.name, center: place.center, reach: place.reach, ...(isLink(id) && { link: true, preferred: place.preferred ?? (place.part && wholeSquare(place)), part: place.part }) };
   if (preview) { areas.push({ ...areaInfo, spots: facts[id].spots }); continue; }
   // A border is sent only where another map is close enough to matter.

@@ -1,6 +1,5 @@
 // Checks every place, building and business before a pull request. The same checks run on GitHub.
 import { SORTS } from "./engine/rail-kinds.mjs";
-import { askedIn, checkMascots } from "./builder/mascots.mjs";
 import { checkRegions, checkWoods, regionOf, unnamedIn } from "./builder/woods.mjs";
 import { trianglesOf } from "./engine/heavy.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -49,7 +48,7 @@ const BUSINESS = ["id", "name", "category", "at", "building", "address", "websit
 const FILES = /^(place\.json|scene\.json|facts\.json|street\.json|furniture\.json|signs\.json|road-facts\.json|about\.json|border\.json|sights\.json|christmas\.json|rails\.json|lifts\.json|postboxes\.json|gardens\.json|pools\.json|windowless\.json|stairs\.json|fences\.json|power\.json|solar\.json|piers\.json|ports\.json|footpaths\.json|style\.json|houses\.json|years\.json|lights\.json|lights-[a-z]+(-small)?\.webp|trees\.bin|(near|mid|far|beyond)(-small)?\.webp|preview\.jpg|preview-small\.webp)$/;
 
 // A place's page is the last part of its id, so /boston for us/boston. These belong to the site's own pages. `site/src/lib/language.ts` has the same names, and the tests compare them.
-export const TAKEN = ["about", "api", "avatars", "badges", "brand", "certificates", "contribute", "contributors", "dev", "drive", "explore", "music", "passport", "places", "privacy", "share", "shared-map", "tours", "use", "viewer", "wish"];
+export const TAKEN = ["about", "api", "avatars", "badges", "brand", "certificates", "contribute", "contributors", "dev", "drive", "explore", "music", "passport", "pets", "places", "privacy", "share", "shared-map", "tours", "use", "viewer", "wish"];
 /** Whether a place's address is its own, and it names no country as its region. */
 export function checkAddress(place, others) {
   const said = [], slug = `${place.id}`.split("/").at(-1), twin = others.find((o) => o !== place.id && o.split("/").at(-1) === slug);
@@ -114,7 +113,7 @@ export function checkBuilding(b, file, { center, outlines }) {
   if (file !== `${b.id}.json`) say(`the file must be named ${b.id}.json`);
   if (!text(b.name, 120)) say("needs a \"name\"");
   if (!text(b.by, 60)) say("needs \"by\", your GitHub username");
-  for (const k of Object.keys(b)) if (!["id", "name", "by", "facts", "sections", "shapeSources", "notes", "mascot"].includes(k)) say(`"${k}" isn't a field we use`);
+  for (const k of Object.keys(b)) if (!["id", "name", "by", "facts", "sections", "shapeSources", "notes"].includes(k)) say(`"${k}" isn't a field we use`);
   for (const [k, f] of Object.entries(b.facts ?? {})) {
     if (!FACTS.includes(k)) say(`"${k}" isn't a fact we keep. Use ${FACTS.join(", ")}`);
     if (typeof f?.value !== "number" && !text(f?.value, 200)) say(`${k} needs a "value"`);
@@ -201,7 +200,7 @@ export function checkBridge(b, file) {
   return bad;
 }
 
-const MODEL = ["id", "name", "building", "by", "at", "source", "license", "partly", "hollow", "land", "near", "terrainFit", "afloat", "replaces", "houses", "fences", "open", "carries", "road", "notes", "corners", "faces", "mascot"];
+const MODEL = ["id", "name", "building", "by", "at", "source", "license", "partly", "hollow", "land", "near", "terrainFit", "afloat", "replaces", "houses", "fences", "open", "carries", "road", "notes", "corners", "faces"];
 const OPEN = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "CC-BY-4.0", "ODbL-1.0"], KINDS = ["plain", "windows", "glass", "stone", "bands", "lit", "flood"];
 /** The height of a map's lowest ground above its zero. A measured map counts from the sea, so an inland city's is far above it. */
 export function lowestOf(hills) {
@@ -1120,7 +1119,6 @@ export function checkPlace(folder) {
   for (const m of checkLandmarks(place.landmarks, known)) say("place.json", m);
   for (const m of checkBuried(shapes, place.center, scene.hills)) say("place.json", m);
   const names = existsSync(join(folder, "facts.json")) ? read("facts.json") : {};
-  for (const [file, m] of checkMascots(askedIn(folder, place), place, names)) say(file, m);
   if (place.ownHouses !== undefined) for (const m of checkOwnHouses(place.ownHouses)) say("place.json", m);
   if (place.private !== undefined) {
     const from = (f, k) => { try { return read(f)[k]; } catch { return undefined; } };

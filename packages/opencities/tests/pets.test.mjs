@@ -2,42 +2,45 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
-import { bake, MADE, pack } from "../../../site/scripts/art/mascots.mjs";
-import { checkMascots, KINDS, mascotsOf as placed, quiet } from "../src/builder/mascots.mjs";
-import { ACTS } from "../src/engine/explore/mascot-acts.ts";
-import { AT } from "../src/engine/explore/mascot-glitch.ts";
-import { mascotIn, mascotOf } from "../src/engine/explore/mascot-shape.ts";
-import { MEET, mascotsOf, REST, SEEN, SHOWN } from "../src/engine/explore/mascots.ts";
+import { bake, MADE, pack } from "../../../site/scripts/art/pets.mjs";
+import { ACTS } from "../src/engine/explore/pet-acts.ts";
+import { AT } from "../src/engine/explore/pet-glitch.ts";
+import { KINDS, quiet } from "../src/engine/explore/pet-rules.ts";
+import { petIn, petOf } from "../src/engine/explore/pet-shape.ts";
+import { dryOf, spotsOf } from "../src/engine/explore/pet-spots.ts";
+import { MEET, petsOf, REST, SEEN, SHOWN } from "../src/engine/explore/pets.ts";
 
-const fileOf = (kind) => { const b = readFileSync(new URL(`../../../site/public/drive/mascots/${kind}.bin`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+const fileOf = (kind) => { const b = readFileSync(new URL(`../../../site/public/drive/pets/${kind}.bin`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const material = new THREE.MeshBasicMaterial();
 /** A name's picture needs a page. */
-globalThis.document ??= { createElement: () => ({ getContext: () => ({ measureText: (t) => ({ width: t.length * 20 }), beginPath() {}, roundRect() {}, fill() {}, fillText() {} }) }) };
+globalThis.document ??= { createElement: () => ({ getContext: () => ({ measureText: (t) => ({ width: t.length * 20 }), beginPath() {}, roundRect() {}, moveTo() {}, lineTo() {}, fill() {}, fillText() {} }) }) };
+globalThis.matchMedia ??= () => ({ matches: false });
 
-// A street from west to east, a shop north of it and a church farther east. The map counts in half meters, with the north up.
-const place = { kind: "city", center: [0, 0], reach: 500, maintainers: ["Builder"], walk: { at: [0, 0], facing: 0 } };
-const scene = { buildings: [["w1", 10, -20, 20, 20, 20, 20, 60, -20, 60], ["w2", 20, 200, 20, 240, 20, 240, 60, 200, 60], ["w3", 10, 250, 20, 290, 20, 290, 60, 250, 60]], roads: [[8, -900, 0, 900, 0]], water: [[-200, 20, -100, 20, -100, 200, -200, 200]], inland: true };
-const facts = { w1: { use: "retail" }, w2: { use: "church" }, w3: { use: "retail" } }, one = (o) => ({ by: "Builder", kind: "duck", file: "x", ...o });
+/** A block between two corners, in meters to the east and the south. */
+const block = (id, x0, z0, x1, z1) => ({ id, ring: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => new THREE.Vector2(x, -z)), box: new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, 9, z1)) });
+// A street from west to east, a shop north of it, a church farther east and another shop beyond that. In the west is water.
+const blocks = [block("w1", -10, -30, 10, -10), block("w2", 100, -30, 120, -10), block("w3", 125, -30, 145, -10)], uses = { w1: "retail", w2: "church", w3: "retail" };
+const town = (o = {}) => ({ walls: () => blocks, edge: (x, z) => Math.abs(z) - 4, dry: dryOf({ water: [[-200, 20, -100, 20, -100, 200, -200, 200]], inland: true }), quiet: (id) => quiet({ use: uses[id] }), start: { x: 0, z: 0, facing: 0 }, reach: 500, ...o });
 
-test("the checks, the jokes and the files know the same guide animals", () => {
+test("the page, the jokes and the files know the same pets", () => {
   assert.deepEqual(Object.keys(ACTS).sort(), [...KINDS].sort());
-  for (const kind of KINDS) assert.ok(mascotIn(fileOf(kind)).nodes.length > 10);
+  for (const kind of KINDS) assert.ok(petIn(fileOf(kind)).nodes.length > 10);
 });
 
 test("each file is light, and the same as its script makes", () => {
   for (const kind of KINDS) {
     const file = Buffer.from(fileOf(kind));
     assert.ok(file.length < 300_000, `${kind} has ${file.length} bytes`);
-    assert.ok(mascotIn(fileOf(kind)).sizes[1] / 3 < 18_000);
-    const now = pack(bake(MADE[kind]())), fresh = mascotIn(now.buffer.slice(now.byteOffset, now.byteOffset + now.length)), old = mascotIn(fileOf(kind));
+    assert.ok(petIn(fileOf(kind)).sizes[1] / 3 < 18_000);
+    const now = pack(bake(MADE[kind]())), fresh = petIn(now.buffer.slice(now.byteOffset, now.byteOffset + now.length)), old = petIn(fileOf(kind));
     // Another computer may round one number differently, so it isn't compared byte by byte.
-    assert.ok(Math.abs(fresh.sizes[1] - old.sizes[1]) < old.sizes[1] * 0.02 && JSON.stringify(fresh.parts) === JSON.stringify(old.parts) && fresh.nodes.length === old.nodes.length, `run node site/scripts/art/mascots.mjs, because ${kind}.bin is old`);
+    assert.ok(Math.abs(fresh.sizes[1] - old.sizes[1]) < old.sizes[1] * 0.02 && JSON.stringify(fresh.parts) === JSON.stringify(old.parts) && fresh.nodes.length === old.nodes.length, `run node site/scripts/art/pets.mjs, because ${kind}.bin is old`);
   }
 });
 
 test("every joke runs from start to end, stays close, and ends as it began", () => {
   for (const kind of KINDS) {
-    const b = mascotOf(mascotIn(fileOf(kind)), material), { long, act, walks } = ACTS[kind], most = walks ? Math.hypot(...walks) + 0.1 : 0.75, rest = [];
+    const b = petOf(petIn(fileOf(kind)), material), { long, act, walks } = ACTS[kind], most = walks ? Math.hypot(...walks) + 0.1 : 0.75, rest = [];
     act(b.parts, 5, null); b.mesh.updateMatrixWorld(true); const pose = b.mesh.skeleton.bones.map((o) => o.matrixWorld.clone());
     for (let t = 0; t < long; t += 1 / 30) {
       act(b.parts, 5 + t, t); b.mesh.updateMatrixWorld(true);
@@ -53,7 +56,7 @@ test("every joke runs from start to end, stays close, and ends as it began", () 
 });
 
 test("a skin that was pulled goes back to its shape", () => {
-  const b = mascotOf(mascotIn(fileOf("corgi")), material), own = b.mesh.geometry.attributes.position.array, was = own.slice();
+  const b = petOf(petIn(fileOf("corgi")), material), own = b.mesh.geometry.attributes.position.array, was = own.slice();
   ACTS.corgi.act(b.parts, 0, 3); assert.notDeepEqual(own, was);
   ACTS.corgi.act(b.parts, 0, null); assert.deepEqual(own, was);
   assert.ok(Math.max(...own) < 32767, "a stretched corgi still fits into the numbers");
@@ -61,7 +64,7 @@ test("a skin that was pulled goes back to its shape", () => {
 
 /** An animal at a moment of its joke, with the spots of a joint as they are then. */
 function moment(kind) {
-  const file = mascotIn(fileOf(kind)), b = mascotOf(file, material), { position, aPlace } = b.mesh.geometry.attributes, { bones } = b.mesh.skeleton;
+  const file = petIn(fileOf(kind)), b = petOf(file, material), { position, aPlace } = b.mesh.geometry.attributes, { bones } = b.mesh.skeleton;
   const spots = (joint, beside) => { const k = bones.indexOf(joint), out = [], to = beside.matrixWorld.clone().invert().multiply(joint.matrixWorld); for (let i = 0; i < position.count; i++) if ((aPlace ?? position).getW(i) === k) out.push(new THREE.Vector3(position.array[i * position.itemSize], position.array[i * position.itemSize + 1], position.array[i * position.itemSize + 2]).multiplyScalar(file.unit).applyMatrix4(to)); return out; };
   return { b, p: b.parts, spots, at: (t) => { ACTS[kind].act(b.parts, t ?? 0, t); b.mesh.updateMatrixWorld(true); } };
 }
@@ -101,51 +104,52 @@ test("everything goes wrong for the capybara, one press of the button after the 
 });
 
 test("what is hidden is never drawn, and neither is what hangs on it", () => {
-  const b = mascotOf(mascotIn(fileOf("duck")), material), bones = b.mesh.skeleton.bones, size = (o) => Math.hypot(...b.mesh.skeleton.boneMatrices.slice(bones.indexOf(o) * 16, bones.indexOf(o) * 16 + 11));
+  const b = petOf(petIn(fileOf("duck")), material), bones = b.mesh.skeleton.bones, size = (o) => Math.hypot(...b.mesh.skeleton.boneMatrices.slice(bones.indexOf(o) * 16, bones.indexOf(o) * 16 + 11));
   ACTS.duck.act(b.parts, 0, null); b.mesh.updateMatrixWorld(true); b.mesh.skeleton.update();
   assert.equal(size(b.parts.kid.head), 0); assert.ok(size(b.parts.head) > 0);
   ACTS.duck.act(b.parts, 0, 4); b.mesh.updateMatrixWorld(true); b.mesh.skeleton.update();
   assert.ok(size(b.parts.kid.head) > 0); assert.equal(size(b.parts.kid.legs[0]), 0);
 });
 
-test("an animal stands outside of its own building, off the street, and looks away from the wall", () => {
-  const [m] = placed([one({ building: "w1" })], scene, place, facts);
-  assert.ok(m.spots.length > 1 && m.spots.length <= 5);
-  for (const [x, z] of m.spots) { assert.ok(!(Math.abs(x) < 10 && z < -10 && z > -30), "inside"); assert.ok(Math.abs(z) > 4.5, "on the street"); }
-  const [x, z, turn] = m.spots[0];
+test("a pet stands outside of its own building, off the street, and looks away from the wall", () => {
+  const spots = spotsOf("w1", town());
+  assert.ok(spots.length > 1 && spots.length <= 5);
+  for (const [x, z] of spots) { assert.ok(!(Math.abs(x) < 10 && z < -10 && z > -30), "inside"); assert.ok(Math.abs(z) > 4.5, "on the street"); }
+  const [x, z, turn] = spots[0];
   assert.ok(Math.abs(z + 8.3) < 0.05 && Math.abs(x) < 10, "in front of the shop"); assert.ok(Math.cos(turn) > 0.99);
 });
 
-test("an animal of whoever built the city waits near the start and looks at whoever comes in", () => {
-  const [m] = placed([one({})], scene, { ...place, walk: { at: [0.0001, 0], facing: 180 } }, facts), [x, z, turn] = m.spots[0];
-  assert.ok(Math.hypot(x, z + 11.13) < 45); assert.ok(Math.sin(turn) * -x + Math.cos(turn) * (-11.13 - z) > 0);
+test("the pet of whoever added the city waits ahead of whoever comes in, and looks at them", () => {
+  const start = { x: 0, z: -6, facing: Math.PI }, [x, z, turn] = spotsOf("start", town({ start }))[0];
+  assert.ok(Math.hypot(x, z + 6) < 45); assert.ok(z > -6, "ahead"); assert.ok(Math.sin(turn) * -x + Math.cos(turn) * (-6 - z) > 0);
 });
 
-test("nobody jokes beside a church, in the water or in a national park", () => {
-  for (const s of placed([one({ building: "w3" })], scene, place, facts).flatMap((m) => m.spots)) assert.ok(s[0] > 145, "within 25 m of the church");
-  assert.deepEqual(placed([one({ building: "w1" })], scene, { ...place, kind: "park" }, facts), []);
+test("a building that isn't loaded yet has no spot yet, and one without room has none", () => {
+  assert.equal(spotsOf("w1", town({ walls: () => [blocks[1]] })), null);
+  assert.deepEqual(spotsOf("w1", town({ edge: () => 0 })), []); assert.deepEqual(spotsOf("w1", town({ reach: 20 })), []);
+  assert.deepEqual(spotsOf("w1", town({ walls: () => [blocks[0], block("w9", -80, -100, 80, 60)] })), [], "deep inside another one");
+  // One inside a fort waits outside of it.
+  const spots = spotsOf("w1", town({ walls: () => [blocks[0], block("w9", -14, -34, 14, -6)] })); assert.ok(spots.length); for (const [x, z] of spots) assert.ok(Math.abs(x) > 15.2 || z > -4.8 || z < -35.2);
+});
+
+test("nobody jokes beside a church or in the water", () => {
+  const spots = spotsOf("w3", town()); assert.ok(spots.length); for (const [x] of spots) assert.ok(x > 145, "within 25 m of the church");
+  assert.deepEqual(spotsOf("w2", town()), []);
+  // The map counts in half meters, with the north up.
+  const dry = town().dry; assert.ok(!dry(-75, -50) && dry(-75, 50) && dry(0, 0));
+  const isle = dryOf({ water: [[0, 0, 100, 0, 100, 100, 0, 100]], islands: [[40, 40, 60, 40, 60, 60, 40, 60]], land: [[-500, -500, 500, -500, 500, 500, -500, 500]] });
+  assert.ok(isle(25, -25) && !isle(5, -5) && isle(-50, 0) && !isle(400, 0));
   assert.ok(quiet({ use: "place_of_worship" }) && quiet({ use: "hospital" }) && quiet({ name: "Holocaust Memorial" }) && quiet({ use: "cemetery_chapel" }) && !quiet({ use: "retail", name: "Chapel Street Shops" }) && !quiet());
 });
 
-test("everybody has one in a city, beside something that they made", () => {
-  const say = (list, p = place) => checkMascots(list, p, facts).map(([, m]) => m).join(" ");
-  assert.equal(say([one({ building: "w1" }), one({ by: "Other", building: "w3", kind: "cat" })]), "");
-  assert.match(say([one({ building: "w1", kind: "horse" })]), /Choose duck, corgi/);
-  assert.match(say([one({ building: "w1" }), one({ by: "builder", building: "w3" })]), /already has a guide animal/);
-  assert.match(say([one({ by: "Other" })]), /maintainers/); assert.match(say([one({ by: "two words", building: "w1" })]), /username/);
-  assert.match(say([one({ building: "w2" })]), /place of worship/); assert.match(say([one({ building: "w1" })], { ...place, private: ["w1"] }), /private home/);
-  assert.match(say([one({ building: "w1" })], { ...place, kind: "park" }), /live in cities/); assert.match(say([], { ...place, mascots: ["duck"] }), /must be like/);
-  assert.equal(placed([one({ building: "w1" }), one({ building: "w3" })], scene, place, facts).length, 1);
-});
-
 /** Someone who stands at 0, 0 of an empty square, with animals around. */
-async function square(list, { still = false, fits = () => true } = {}) {
+async function square(list, { still = false, fits = () => true, welcome = "", find = (pet) => pet.spots } = {}) {
   const added = [], stage = { add: (...o) => added.push(...o) }, calls = [], camera = new THREE.PerspectiveCamera(50, 1.6), world = { ground: () => 0, floor: () => 0, push: (p) => !fits(p.x) };
-  const g = mascotsOf(stage, world, { edge: () => 9 }, { clear: () => true }, {}, list, "", () => true, () => still, async (url) => { calls.push(url); return mascotIn(fileOf(url.slice(0, -4))); });
+  const g = petsOf(stage, world, { edge: () => 9 }, { clear: () => true }, {}, list, "", () => true, () => still, find, welcome, async (url) => { calls.push(url); return petIn(fileOf(url.slice(0, -4))); });
   const walk = async (seconds, me = { x: 0, y: 0, z: 0 }, speed = 0, seen = () => {}) => { for (let t = 0; t < seconds; t += 0.1) { g.follow(0.1, me, speed, camera); seen(g.shown()); if (t < 1) await new Promise((r) => setImmediate(r)); } };
   return { g, walk, calls, added };
 }
-const at = (x, z, by = `b${x}`, kind = "duck") => ({ by, kind, spots: [[x, z, 0]] });
+const at = (x, z, by = `b${x}`, kind = "duck") => ({ by, kind, on: "w1", spots: [[x, z, 0]] });
 
 test("two never stand in one place, also when the best spot of one is blocked", async () => {
   const { g, walk } = await square([{ by: "a", kind: "duck", spots: [[3, 3, 0], [6, 3, 0]] }, { by: "b", kind: "duck", spots: [[6, 3, 0], [9, 3, 0]] }], { fits: (x) => x !== 3 });
@@ -181,4 +185,18 @@ test("a corgi doesn't walk into a wall, and one without a free spot stays away",
   await walk(4, undefined, 0, (all) => seen.push(...all)); const body = added.find((o) => o.isSkinnedMesh);
   assert.ok(seen.length); assert.ok(Math.abs(body.rotation.y) < 0.01, "it looks straight out, as at home"); g.dispose();
   const none = await square([at(3, 3)], { fits: () => false }); await none.walk(2); assert.deepEqual(none.g.shown(), []);
+});
+
+test("the pet at the start welcomes people once, and only then tells its joke", async () => {
+  const added = [], { g, walk, added: all } = await square([{ ...at(3, 3, "host"), on: "start" }, at(-3, 3, "other", "cat")], { welcome: "Welcome to Bath!" }), texts = () => all.filter((o) => o.isSprite);
+  await walk(2); assert.equal(texts().length, 3, "two names and one welcome"); const said = texts().find((o) => o.visible && o.parent === null && o.scale.x > 0 && o.center.y > 0);
+  assert.ok(said); assert.ok(g.shown().every((o) => o.joke === null), "nobody jokes meanwhile");
+  await walk(8, undefined, 0, (o) => added.push(...o)); assert.ok(added.some((o) => o.joke !== null), "then they do");
+  const before = all.length; await walk(2, { x: 300, y: 0, z: 0 }); assert.deepEqual(g.shown(), []); await walk(2); assert.equal(all.slice(before).filter((o) => o.isSprite).length, 2, "it doesn't say it twice"); g.dispose();
+});
+
+test("a pet waits until its building is there, and looks for a spot only a few times a second", async () => {
+  let asked = 0, here = false; const { g, walk } = await square([at(3, 3)], { find: (p) => { asked++; return here ? p.spots : null; } });
+  await walk(4); assert.deepEqual(g.shown(), []); assert.ok(asked >= 5 && asked <= 12, `${asked} times`);
+  here = true; await walk(2); assert.equal(g.shown().length, 1); const was = asked; await walk(2); assert.equal(asked, was); g.dispose();
 });

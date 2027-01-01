@@ -1,8 +1,8 @@
-// The shapes of the guide animals, made only from our own round pieces. They look toward +z, in meters.
-// Whatever a joke moves is a group of its own, and explore/mascot-acts.ts moves it. `rig` names the parts of an eye, a wig or an arm for explore/mascot-shape.ts.
+// The shapes of the pets, made only from our own round pieces. They look toward +z, in meters.
+// Whatever a joke moves is a group of its own, and explore/pet-acts.ts moves it. `rig` names the parts of an eye, a wig or an arm for explore/pet-shape.ts.
 import * as THREE from "three";
-import { clay, cut, egg, onSkin, rod } from "./mascot-clay.mjs";
-import { band, crown, dark, eye, googly, helmet, joint, mesh, seam, shine, smooth, sunHat, topHat } from "./mascot-parts.mjs";
+import { clay, cut, egg, onSkin, rod } from "./pet-clay.mjs";
+import { band, crown, dark, eye, googly, helmet, joint, mesh, seam, shine, smooth, sunHat, topHat } from "./pet-parts.mjs";
 
 /** `chick` is a small yellow one. */
 export function duck(chick = false) {

@@ -1,4 +1,4 @@
-// Soft bodies, like clay: a few round pieces melt into each other, and their colors with them. mascot-shapes.mjs, mascot-athletes.mjs and mascot-glitcher.mjs beside it use it.
+// Soft bodies, like clay: a few round pieces melt into each other, and their colors with them. pet-shapes.mjs, pet-athletes.mjs and pet-glitcher.mjs beside it use it.
 import * as THREE from "three";
 
 const v = (a) => new THREE.Vector3(...a);
