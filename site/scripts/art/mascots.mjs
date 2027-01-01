@@ -4,10 +4,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { MeshoptSimplifier } from "meshoptimizer";
 import * as THREE from "three";
 import { pig, turtle } from "./mascot-athletes.mjs";
+import { capybara } from "./mascot-glitcher.mjs";
 import * as SHAPES from "./mascot-shapes.mjs";
 
 /** What makes each of them. */
-export const MADE = { duck: SHAPES.duck, corgi: SHAPES.corgi, chick: SHAPES.star, frog: SHAPES.frog, cat: SHAPES.cat, turtle, pig };
+export const MADE = { duck: SHAPES.duck, corgi: SHAPES.corgi, chick: SHAPES.star, frog: SHAPES.frog, cat: SHAPES.cat, turtle, pig, capybara };
 
 await MeshoptSimplifier.ready;
 const round = (v) => Math.round(v * 1e4) / 1e4;

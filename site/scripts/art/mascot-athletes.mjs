@@ -1,11 +1,9 @@
 // Two guide animals that do sports: a turtle that is too fast for its shell, and a pig that is strong until lunch. Made like those in mascot-shapes.mjs.
 import * as THREE from "three";
 import { clay, cut, egg, rod } from "./mascot-clay.mjs";
-import { dark, eye, joint, mesh, seam, sharp, shine, smooth } from "./mascot-parts.mjs";
+import { dark, eye, joint, mesh, plain, puff, seam, sharp, shine, smooth } from "./mascot-parts.mjs";
 
-const plain = (color, roughness = 0.8, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...more }), both = [1, -1];
-/** A little cloud of steam or dust. */
-const puff = (r, color = "#fbfaf6") => { const g = new THREE.Group(), white = plain(color, 1); for (const [x, y, z, k] of [[0, 0, 0, 1], [0.85, 0.2, 0, 0.66], [-0.85, 0.05, 0.1, 0.7], [0.25, 0.6, -0.1, 0.62]]) { const o = mesh(new THREE.SphereGeometry(r * k, 14, 10), white); o.position.set(x * r, y * r, z * r); g.add(o); } return g; };
+const both = [1, -1];
 /** A mouth that smiles, and one that gasps. */
 const smileOf = (r, thick, wide = Math.PI * 0.8) => new THREE.Mesh(new THREE.TorusGeometry(r, thick, 6, 18, wide).rotateZ(-Math.PI / 2 - wide / 2), dark);
 

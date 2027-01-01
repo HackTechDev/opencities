@@ -1,8 +1,9 @@
 import { blink, clamp, during, ease, mix, out, part, squash, TAU, wobble } from "./mascot-time.ts";
+import { capybara, LONG } from "./mascot-glitch.ts";
 import { pig, turtle } from "./mascot-sports.ts";
 import type { Eye, Googly, Joint, Reacher, Skin, Tool, Wig } from "./mascot-shape.ts";
 
-// What the guide animals do. mascot-sports.ts has the turtle and the pig.
+// What the guide animals do. mascot-sports.ts has the turtle and the pig, and mascot-glitch.ts the capybara.
 type Spot = [x: number, y: number, z: number];
 type Duck = { root: Joint; body: Joint; head: Joint; wings: Joint[]; lower: Joint; eyes: Eye[]; hat: Joint; more: Joint[]; giant: Joint; kid: Duck; legs: Joint[] };
 type Corgi = { root: Joint; body: Joint; trunk: Skin; head: Joint; tail: Joint; mouth: Joint; tongue: Joint; eyes: Eye[]; happy: Joint[]; ears: Joint[]; hat: Joint; spare: Joint; front: Joint[]; hind: Joint[] };
@@ -183,5 +184,5 @@ function cat(c: Cat, time: number, t: number | null) {
 /** Every guide animal: how many seconds its joke takes, and how it moves. `KINDS` in builder/mascots.mjs lists the same names for the checks. */
 export const ACTS: Record<string, { long: number; high: number; /** Where its joke takes it, in meters to its left and ahead. */ walks?: [left: number, ahead: number]; act: (parts: never, time: number, t: number | null) => void }> = {
   duck: { long: 11.4, high: 0.7, act: duck }, corgi: { long: 10.2, high: 0.72, walks: [-1.44, 0.92], act: corgi }, chick: { long: 12, high: 0.74, act: chick }, frog: { long: 11.8, high: 0.55, act: frog }, cat: { long: 12.4, high: 0.72, act: cat },
-  turtle: { long: 12.6, high: 0.52, act: turtle }, pig: { long: 14.8, high: 0.62, act: pig },
+  turtle: { long: 12.6, high: 0.52, act: turtle }, pig: { long: 14.8, high: 0.62, act: pig }, capybara: { long: LONG, high: 0.62, act: capybara },
 };

@@ -30,12 +30,14 @@ export const paint = (uniforms: Record<string, THREE.IUniform>) => new THREE.Sha
     vec4 at = modelMatrix * (joint * vec4(aPlace.xyz, 1.0)), mv = viewMatrix * at;
     vColor = aColor; vOut = normalize(mat3(modelMatrix) * (mat3(joint) * normal) + 1e-9); vEye = cameraPosition - at.xyz; vDist = -mv.z; gl_Position = projectionMatrix * mv;
   }`, fragmentShader: /* glsl */ `
-  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uStorm, uFar;
+  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uStorm, uFar, uNight;
   varying vec4 vColor; varying vec3 vOut, vEye; varying float vDist;
   void main() {
     vec3 n = normalize(gl_FrontFacing ? vOut : -vOut), eye = normalize(vEye); float sun = 1.0 - uStorm * 0.75;
-    vec3 c = vColor.rgb * (uShade * (0.72 + 0.16 * n.y) + uBeam * 0.42 * max(dot(n, uSun), 0.0) * sun);
-    // Helmets and eyes shine.
+    // After dark they get the same warm light as people, see lamp.ts, so nobody misses a joke.
+    vec3 lamps = uNight * mix(vec3(0.45, 0.32, 0.2), vec3(0.3, 0.24, 0.12), 0.5 + 0.5 * n.y);
+    vec3 c = vColor.rgb * (uShade * (0.72 + 0.16 * n.y) + lamps + uBeam * 0.42 * max(dot(n, uSun), 0.0) * sun);
+    // Hats and eyes shine.
     c += vColor.a * (uBeam * 0.5 * sun * pow(max(dot(n, normalize(uSun + eye)), 0.0), 60.0) + uShade * 0.16 * pow(1.0 - max(dot(n, eye), 0.0), 3.0));
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
   }` });
@@ -45,15 +47,19 @@ const patch = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: fa
 const fileFrom = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} answered ${r.status}`); return mascotIn(await r.arrayBuffer()); };
 
 /** The guide animals of a city around someone who roams. Only the nearest few are loaded and drawn, and each tells its joke when somebody comes close. */
-export function mascotsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor" | "fits">, roads: Pick<Roads, "edge">, things: Pick<Things, "clear">, uniforms: Record<string, THREE.IUniform>, list: Mascot[], folder: string, named: () => boolean, still: () => boolean, load: (url: string) => Promise<MascotFile> = fileFrom) {
+export function mascotsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor" | "push">, roads: Pick<Roads, "edge">, things: Pick<Things, "clear">, uniforms: Record<string, THREE.IUniform>, list: Mascot[], folder: string, named: () => boolean, still: () => boolean, load: (url: string) => Promise<MascotFile> = fileFrom) {
   const all: One[] = list.filter((m) => Object.hasOwn(ACTS, m.kind)).map((mascot, i) => ({ mascot, at: undefined, home: 0, turn: 0, far: Infinity, body: null, label: null, shade: null, wanted: false, coming: false, tries: 0, own: i * 7.3, joke: null, rest: 0, met: false }));
   const files = new Map<string, Promise<MascotFile>>(), material = paint(uniforms), dark = patch(), flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), head = new THREE.Vector3();
   let gone = false, since = 1, time = 0, pause = 1;
   const strip = (o: One) => { o.wanted = false; o.body?.dispose(); o.label?.dispose(); o.shade?.removeFromParent(); o.body = o.label = o.shade = null; o.joke = null; };
+  /** Whether it has room here. It asks like a visitor who walks, because the quicker `fits` takes the lawn inside a crescent for the building. */
+  const room = (x: number, y: number, z: number, radius: number) => !world.push({ x, y, z }, radius, 1);
   const settle = (o: One) => {
     for (const [x, z, turn] of o.mascot.spots) {
+      // Its second choice may be where another one stands.
+      if (all.some((q) => q !== o && q.at && Math.hypot(q.at.x - x, q.at.z - z) < 3)) continue;
       const y = world.floor(x, world.ground(x, z) + 0.5, z);
-      if (roads.edge(x, z) > 0.4 && things.clear(x, z, 0.3) && world.fits(x, y, z, 0.6, 1)) { o.home = o.turn = turn; return new THREE.Vector3(x, y, z); }
+      if (roads.edge(x, z) > 0.4 && things.clear(x, z, 0.3) && room(x, y, z, 0.6)) { o.home = o.turn = turn; return new THREE.Vector3(x, y, z); }
     }
     return null;
   };
@@ -63,7 +69,7 @@ export function mascotsOf(scene: THREE.Scene, world: Pick<World, "ground" | "flo
     if (o.far > NAMED) return o.home;
     if (!walk) return to;
     const s = Math.sin(to) * SIZE, c = Math.cos(to) * SIZE, x = o.at!.x + walk[0] * c + walk[1] * s, z = o.at!.z + walk[1] * c - walk[0] * s;
-    return world.fits(x, world.ground(x, z), z, 0.4, 1) && roads.edge(x, z) > 0 ? to : o.home;
+    return room(x, world.ground(x, z), z, 0.4) && roads.edge(x, z) > 0 ? to : o.home;
   };
   const bring = async (o: One) => {
     o.coming = true;

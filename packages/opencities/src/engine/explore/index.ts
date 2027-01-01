@@ -695,8 +695,8 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
     names(show: boolean) { named = show; },
     /** Puts simulated people on the streets, from the file at this address, or takes them away with null. They are scenery, and nobody else sees them. */
     people,
-    /** Shows the birds, the squirrels and the guide animals, as from the start, or takes them away. */
-    animals(on: boolean) { wild = on; if (!on) { animals?.clear(); guides?.clear(); } },
+    /** Shows the birds and squirrels, as from the start, or takes them away. */
+    animals(on: boolean) { wild = on; if (!on) animals?.clear(); },
     /** The guide animals that are drawn now. */
     guides: () => guides?.shown() ?? [],
     get named() { return named; },
@@ -965,7 +965,9 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
       fenced?.follow(at.x, at.z, contact);
       names?.follow(renderer, at.x, at.z, contact);
       items?.follow(at.x, at.z, contact);
-      if (wild && ready()) { animals?.follow(dt, at, swift, camera, others?.around(130)); guides?.follow(dt, at, swift, camera); }
+      if (wild && ready()) animals?.follow(dt, at, swift, camera, others?.around(130));
+      // Guide animals belong to whoever built something here, so the switch for the wildlife leaves them alone.
+      if (ready()) guides?.follow(dt, at, swift, camera);
       lens = camera;
       const coupe = driving && !car!.seat;
       if (!driving) city.tunnels.own = null;

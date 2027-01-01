@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { roadsOf } from "../engine/explore/roads.ts";
 import { boxOf, insideOf, project } from "./geo.mjs";
 
-export const KINDS = ["duck", "corgi", "chick", "frog", "cat", "turtle", "pig"];
+export const KINDS = ["duck", "corgi", "chick", "frog", "cat", "turtle", "pig", "capybara"];
 const USER = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
 /** Nobody jokes beside a place of worship, a memorial, a cemetery or a hospital. */
 const QUIET = /worship|church|chapel|cathedral|temple|mosque|synagogue|shrine|pagoda|monaster|relig|catholic|memorial|monument|cemeter|grave|tomb|cremator|funer|mausoleum|hospi|hospice|clinic|prison/i;

@@ -1,4 +1,4 @@
-// What several guide animals share: how to put them together, their eyes and their hats. mascot-shapes.mjs and mascot-athletes.mjs use it.
+// What several guide animals share: how to put them together, their eyes and their hats. mascot-shapes.mjs, mascot-athletes.mjs and mascot-glitcher.mjs use it.
 import * as THREE from "three";
 
 export const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), dark = new THREE.MeshStandardMaterial({ color: "#1d1512", roughness: 0.12 }), shine = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 });
@@ -7,6 +7,9 @@ export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) /
 export const mesh = (geometry, material = skin) => new THREE.Mesh(geometry, material);
 export const joint = (parent, x, y, z, ...parts) => { const g = new THREE.Group(); g.position.set(x, y, z); if (parts.length) g.add(...parts); parent.add(g); return g; };
 
+export const plain = (color, roughness = 0.8, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...more });
+/** A little cloud of steam or dust. */
+export const puff = (r, color = "#fbfaf6") => { const g = new THREE.Group(), white = plain(color, 1); for (const [x, y, z, k] of [[0, 0, 0, 1], [0.85, 0.2, 0, 0.66], [-0.85, 0.05, 0.1, 0.7], [0.25, 0.6, -0.1, 0.62]]) { const o = mesh(new THREE.SphereGeometry(r * k, 14, 10), white); o.position.set(x * r, y * r, z * r); g.add(o); } return g; };
 /** Keeps the pattern of a shape sharp, also where the shape itself is plain. */
 export const sharp = (m, paint = 0.14) => { m.userData.paint = paint; return m; };
 /** A round seam along some spots. */

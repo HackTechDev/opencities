@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { bake, MADE, pack } from "../../../site/scripts/art/mascots.mjs";
 import { checkMascots, KINDS, mascotsOf as placed, quiet } from "../src/builder/mascots.mjs";
 import { ACTS } from "../src/engine/explore/mascot-acts.ts";
+import { AT } from "../src/engine/explore/mascot-glitch.ts";
 import { mascotIn, mascotOf } from "../src/engine/explore/mascot-shape.ts";
 import { MEET, mascotsOf, REST, SEEN, SHOWN } from "../src/engine/explore/mascots.ts";
 
@@ -84,6 +85,21 @@ test("the pig gets muscles, loses them over lunch, and its belt never cuts into 
   at(14.7); assert.ok(p.fat.visible && !p.fit.visible && !p.belt.visible && !p.hotdog.visible && !p.arms[0].big.visible);
 });
 
+test("everything goes wrong for the capybara, one press of the button after the other, and then it is fine", () => {
+  const { p, at, spots } = moment("capybara"), up = (o) => new THREE.Vector3(0, 1, 0).transformDirection(o.matrixWorld).y, high = (o) => o.getWorldPosition(new THREE.Vector3()).y, rests = (t) => { at(t); assert.ok(p.whole.visible && !p.broken.some((o) => o.visible) && !p.ring.visible && p.cap.visible && p.bug.visible && up(p.head) > 0.9 && Math.abs(high(p.body) - 0.09) < 0.01, `at ${t}`); };
+  rests(null); rests(0.5);
+  for (const t of [AT.pose, AT.sink, AT.blocks, AT.fling, AT.own]) { at(t - 0.5); const was = p.button.position.y; at(t + 0.05); assert.ok(p.button.position.y < was - 0.01, `the bug presses at ${t}`); }
+  // Its arms are straight out while it glides, and its feet stay still.
+  at(AT.pose + 1); assert.ok(p.root.position.x < -0.1 && Math.abs(p.arms[0].rotation.z - Math.PI / 2) < 1e-6 && Math.abs(p.legs[0].rotation.x) < 1e-6);
+  // In the ground only its cap stays out, and its body is below.
+  at(AT.sink + 1.6); assert.ok(high(p.cap) > -0.02 && Math.max(...spots(p.trunk, p.stand).map((q) => q.y)) < 0, "a fin and no belly");
+  at(AT.blocks + 0.4); assert.ok(!p.whole.visible && p.broken[0].visible && !p.broken[1].visible && p.cap.visible); at(AT.blocks + 1.2); assert.ok(!p.broken[0].visible && p.broken[1].visible);
+  at(AT.load - 0.1); assert.ok(up(p.head) < -0.9 && high(p.legs[0]) > 0.1 && high(p.head) < 0, "head first in the ground"); at(AT.load + 0.3); assert.ok(p.ring.visible);
+  rests(AT.own - 0.4); at(AT.back - 0.1); assert.ok(!p.bug.visible && p.whole.visible); rests(ACTS.capybara.long - 0.01);
+  // The button and its sign never move, whatever the capybara does.
+  const stand = new THREE.Vector3(); for (let t = 0; t < ACTS.capybara.long; t += 0.05) { at(t); assert.ok(p.stand.getWorldPosition(stand).length() < 1e-6); }
+});
+
 test("what is hidden is never drawn, and neither is what hangs on it", () => {
   const b = mascotOf(mascotIn(fileOf("duck")), material), bones = b.mesh.skeleton.bones, size = (o) => Math.hypot(...b.mesh.skeleton.boneMatrices.slice(bones.indexOf(o) * 16, bones.indexOf(o) * 16 + 11));
   ACTS.duck.act(b.parts, 0, null); b.mesh.updateMatrixWorld(true); b.mesh.skeleton.update();
@@ -124,12 +140,17 @@ test("everybody has one in a city, beside something that they made", () => {
 
 /** Someone who stands at 0, 0 of an empty square, with animals around. */
 async function square(list, { still = false, fits = () => true } = {}) {
-  const added = [], stage = { add: (...o) => added.push(...o) }, calls = [], camera = new THREE.PerspectiveCamera(50, 1.6), world = { ground: () => 0, floor: () => 0, fits };
+  const added = [], stage = { add: (...o) => added.push(...o) }, calls = [], camera = new THREE.PerspectiveCamera(50, 1.6), world = { ground: () => 0, floor: () => 0, push: (p) => !fits(p.x) };
   const g = mascotsOf(stage, world, { edge: () => 9 }, { clear: () => true }, {}, list, "", () => true, () => still, async (url) => { calls.push(url); return mascotIn(fileOf(url.slice(0, -4))); });
   const walk = async (seconds, me = { x: 0, y: 0, z: 0 }, speed = 0, seen = () => {}) => { for (let t = 0; t < seconds; t += 0.1) { g.follow(0.1, me, speed, camera); seen(g.shown()); if (t < 1) await new Promise((r) => setImmediate(r)); } };
   return { g, walk, calls, added };
 }
 const at = (x, z, by = `b${x}`, kind = "duck") => ({ by, kind, spots: [[x, z, 0]] });
+
+test("two never stand in one place, also when the best spot of one is blocked", async () => {
+  const { g, walk } = await square([{ by: "a", kind: "duck", spots: [[3, 3, 0], [6, 3, 0]] }, { by: "b", kind: "duck", spots: [[6, 3, 0], [9, 3, 0]] }], { fits: (x) => x !== 3 });
+  await walk(2); assert.deepEqual(g.shown().map((o) => o.x).sort(), [6, 9]); g.dispose();
+});
 
 test("only the nearest few are loaded, and a file only once", async () => {
   const { g, walk, calls } = await square([at(20, 0), at(30, 0), at(40, 0), at(50, 0), at(SEEN + 30, 0, "far", "cat")]);
