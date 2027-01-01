@@ -36,7 +36,7 @@ as that account. A one-shot launchd check verifies GitHub access, closed
 homes and sandboxed Metal graphics. On failure inspect `log.txt` there
 locally; never post logs or private paths. Never run a bundle as yourself.
 
-Follow [the administrator guide](../../../docs/workers.md) for upgrades,
+Follow [the administrator guide](../../../docs/worker-install.md) for upgrades,
 rollback and explicit uninstall. Only the existing timer upgrades with
 `join mac-mini`. Volunteers never write daily history. Rejoin from reviewed
 main for harness fixes; status reports whether the worker is behind.
