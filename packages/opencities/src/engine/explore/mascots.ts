@@ -125,7 +125,8 @@ export function mascotsOf(scene: THREE.Scene, world: Pick<World, "ground" | "flo
         } else if ((o.joke += dt) >= ACTS[o.mascot.kind].long) { o.joke = null; o.rest = REST; }
         pose(o);
         head.set(o.at!.x, o.at!.y + ACTS[o.mascot.kind].high * SIZE + 0.16, o.at!.z);
-        o.label!.step(head, camera.position, named() && o.joke === null && o.far < NAMED, fits(camera) * 0.5);
+        // On a phone the name stays large enough to read.
+        o.label!.step(head, camera.position, named() && o.joke === null && o.far < NAMED, Math.max(0.45, fits(camera) * 0.5));
       }
     },
     /** The ones that are drawn now, for tests and for whoever wants to know. */
