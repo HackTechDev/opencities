@@ -105,7 +105,7 @@ test("resting animals follow the ground when it changes", async () => {
   const { run } = await here(["elk", "gaur"]); run(20);
   try { lifted = 6; for (const h of run(5)) for (const b of h.all) assert.ok(Math.abs(b.y - ground(b.x, b.z) - 6) < 0.3, `${h.kind} at ${b.y}`); } finally { lifted = 0; }
 });
-for (const [id, kinds] of [["us/grand-canyon"], ["np/chitwan-national-park"], ["ca/banff"], ["nz/fiordland"], ["th/khao-yai"], ["gb/exmoor-national-park"], ["jo/petra"]].map(([id]) => [id, parks.find(([p]) => p === id)[1].animals.map((a) => a.kind)])) {
+for (const [id, kinds] of [...parks.map(([id, p]) => [id, p.animals.map((a) => a.kind)]), ["a cold valley", ["elk", "bighorn", "grizzly", "black-bear", "moose", "wolf"]], ["a coast", ["fur-seal", "tawaki", "takahe", "red-deer", "chamois"]], ["a jungle", ["elephant", "sambar", "macaque", "dhole", "gaur", "muntjac", "asian-black-bear"]], ["a moor", ["exmoor-pony", "red-deer", "roe-deer", "red-fox", "muntjac"]]]) {
   test(`${id}: groups of the right size, never more than ${MOST}, on open ground and away from each other`, async () => {
     const { run, life, me, scene } = await here(kinds), seen = new Set();
     let most = 0;
@@ -179,7 +179,7 @@ test("a few come to the water to drink, and most stay where they graze", async (
 });
 test("when it gets dark, those at the water leave it before they sleep", async () => {
   const light = uniforms(0), { run, me, life } = await here(["rhea", "guanaco"], { light }); Object.assign(me, { x: 70, y: ground(70, 40), z: 40 });
-  let at; for (let i = 0; i < 400 && !at; i++) { run(1); if (i === 20) for (const h of life.herds) h.thirst = 0; at = life.herds.find((h) => h.on && h.drink && h.mood === "calm" && h.way.out === "day"); }
+  let at; for (let i = 0; i < 400 && !at; i++) { run(1); if (i % 60 === 20) for (const h of life.herds) h.thirst = 0; at = life.herds.find((h) => h.on && h.drink && h.mood === "calm" && h.way.out === "day"); }
   assert.ok(at, "nobody came"); light.uNight.value = 1; run(150); assert.ok(!at.on || !at.drink, "it sleeps at the water");
 });
 test("without water, nobody looks for it", async () => {
