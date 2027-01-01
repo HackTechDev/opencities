@@ -2,36 +2,7 @@
 // Whatever a joke moves is a group of its own, and explore/mascot-acts.ts moves it. `rig` names the parts of an eye, a wig or an arm for explore/mascot-shape.ts.
 import * as THREE from "three";
 import { clay, egg, rod } from "./mascot-clay.mjs";
-
-const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), dark = new THREE.MeshStandardMaterial({ color: "#1d1512", roughness: 0.12 }), shine = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 });
-const plastic = new THREE.MeshStandardMaterial({ color: "#ffb80c", roughness: 0.32, side: THREE.DoubleSide }), inside = new THREE.MeshStandardMaterial({ color: "#8a5d10", roughness: 0.9, side: THREE.BackSide });
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mesh = (geometry, material = skin) => new THREE.Mesh(geometry, material);
-const joint = (parent, x, y, z, ...parts) => { const g = new THREE.Group(); g.position.set(x, y, z); if (parts.length) g.add(...parts); parent.add(g); return g; };
-
-/** A builder's helmet for a head of about `r`, a good deal too big. Its rim lies at 0. */
-function helmet(r) {
-  const g = new THREE.Group(), shape = (m) => { m.scale.set(1, 0.92, 1.1); return m; };
-  g.add(shape(mesh(new THREE.SphereGeometry(r, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2), plastic)), shape(mesh(new THREE.SphereGeometry(r * 0.96, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), inside)));
-  // The brim, longer over the eyes.
-  const rows = 5, n = 48, at = [], index = [];
-  for (let j = 0; j <= rows; j++) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, front = Math.max(0, Math.cos(a)) ** 1.6, w = r * (0.1 + 0.34 * front), t = j / rows, k = r + w * Math.sin(t * Math.PI * 0.5) - (t === 1 ? 0.002 : 0); at.push(Math.sin(a) * k, 0.004 - 0.014 * t * t - (t === 1 ? 0.008 : 0), Math.cos(a) * (k + r * 0.1)); }
-  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + ((i + 1) % n); index.push(a, a + n, b, b, a + n, b + n); }
-  const brim = new THREE.BufferGeometry(); brim.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); brim.setIndex(index); brim.computeVertexNormals(); g.add(mesh(brim, plastic));
-  for (const x of [-0.42, 0, 0.42]) { const s = Math.sqrt(1 - x * x), ridge = mesh(new THREE.TorusGeometry(r * s, r * (x ? 0.045 : 0.065), 8, 28, Math.PI * 0.86), plastic); ridge.rotation.set(0, Math.PI / 2, 0); ridge.geometry.rotateZ(Math.PI * 0.07); ridge.position.x = x * r; ridge.scale.set(1.1, 0.92, 1); g.add(ridge); }
-  return g;
-}
-/** An eye with two lights in it. `look` moves them, and `shut` closes it. */
-function eye(r, skinColor = "#fff6e3") {
-  const g = new THREE.Group(), ball = mesh(new THREE.SphereGeometry(r, 20, 14), dark), big = new THREE.Mesh(new THREE.SphereGeometry(r * 0.32, 10, 8), shine), small = new THREE.Mesh(new THREE.SphereGeometry(r * 0.16, 8, 6), shine);
-  ball.scale.set(0.86, 1.12, 0.6); g.add(ball, big, small);
-  // A lid for a bored look, and a white eye with a tiny pupil for a fright.
-  const lid = mesh(new THREE.SphereGeometry(r * 1.1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.82, side: THREE.DoubleSide })), fold = new THREE.Group(); fold.scale.set(0.9, 1.14, 0.72); fold.add(lid); g.add(fold);
-  const lash = new THREE.Mesh(new THREE.TorusGeometry(r * 1.08, r * 0.09, 6, 24, 2.2).rotateZ(Math.PI / 2 - 1.1).rotateX(Math.PI / 2 + 0.3).scale(0.9, 1.14, 0.74), dark); g.add(lash);
-  const wow = new THREE.Group(), rim = new THREE.Mesh(new THREE.SphereGeometry(r * 1.72, 22, 16), dark), white = new THREE.Mesh(new THREE.SphereGeometry(r * 1.6, 22, 16), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.3 })), dot = new THREE.Mesh(new THREE.SphereGeometry(r * 0.36, 12, 10), dark);
-  rim.scale.z = 0.45; white.scale.z = 0.7; white.position.z = r * 0.25; dot.position.z = r * 1.27; dot.scale.z = 0.5; wow.add(rim, white, dot); g.add(wow);
-  g.userData.rig = { kind: "eye", r, ball, big, small, lid, fold, lash, wow, dot }; return g;
-}
+import { crown, dark, eye, googly, helmet, joint, mesh, shine, smooth, sunHat, topHat } from "./mascot-parts.mjs";
 
 /** `chick` is a small yellow one. */
 export function duck(chick = false) {
@@ -76,21 +47,14 @@ export function corgi() {
   /** Its eyes when it is very pleased with itself. */
   const happy = [1, -1].map((s) => { const h = mesh(new THREE.TorusGeometry(0.022, 0.0055, 8, 18, Math.PI * 0.9), dark); h.geometry.rotateZ(Math.PI * 0.05); h.scale.set(1, 0.85, 1); h.position.set(s * 0.064, 0.078, 0.116); h.rotation.set(-0.18, s * 0.42, 0); h.visible = false; head.add(h); return h; });
   const ears = [1, -1].map((s) => joint(head, s * 0.105, 0.115, -0.015, mesh(clay([egg([0, 0.05, 0], [0.05, 0.075, 0.021], fox), egg([0, 0.115, 0], [0.026, 0.05, 0.014], fox, { melt: 0.05 })], 0.0085, (p, c, n) => c.lerp(rose, 0.9 * smooth(0.25, 0.7, n.z) * smooth(0.036, 0.024, Math.abs(p.x) + Math.max(0, p.y - 0.06) * 0.28))))));
-  const hat = joint(head, 0, 0.142, -0.005, helmet(0.128));
-  /** The same helmet once it has left the head. */
-  const spare = joint(body, 0, 0.142, 0, helmet(0.128));
+  const hat = joint(head, 0, 0.178, -0.005, topHat(0.064));
+  /** The same hat once it has left the head. */
+  const spare = joint(body, 0, 0.178, 0, topHat(0.064));
   const leg = () => mesh(clay([rod([0, 0, 0], [0, -0.09, 0], 0.054, 0.04, fox), egg([0, -0.118, 0.016], [0.043, 0.027, 0.055], cream, { melt: 0.03 })], 0.0095, (p, c) => c.lerp(white, smooth(-0.045, -0.064, p.y))));
   const front = [1, -1].map((s) => joint(root, s * 0.068, 0.145, 0.15, leg())), hind = [1, -1].map((s) => joint(root, s * 0.072, 0.145, -0.17, leg()));
   return { root, body, trunk, head, tail, mouth, tongue, eyes, happy, ears, hat, spare, front, hind, high: 0.72 };
 }
 
-/** A round googly eye that never quite looks where it should. */
-function googly(r, lidColor) {
-  const g = new THREE.Group(), white = mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.25 })), [dot, tiny] = [0.44, 0.24].map((a) => new THREE.Mesh(new THREE.SphereGeometry(r * 1.02, 24, 6, 0, Math.PI * 2, 0, a).rotateX(Math.PI / 2), dark)), fold = new THREE.Group();
-  const lid = mesh(new THREE.SphereGeometry(r * 1.07, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: lidColor, roughness: 0.82, side: THREE.DoubleSide }));
-  fold.add(lid); const lash = new THREE.Mesh(new THREE.TorusGeometry(r * 1.06, r * 0.07, 6, 24, 2.2).rotateZ(Math.PI / 2 - 1.1).rotateX(Math.PI / 2 + 0.3), dark); g.add(white, dot, tiny, fold, lash); g.scale.z = 0.8;
-  g.userData.rig = { kind: "googly", lid, fold, lash, dot, tiny }; return g;
-}
 /** Hair with a parting in the middle, one curtain on each side. Its middle is the middle of the head. */
 let locks;
 function wig() {
@@ -149,7 +113,7 @@ export function frog() {
   for (let i = -8; i <= 8; i++) { const x = i * 0.0155, y = 0.242 + 1.6 * x * x; smile.push(new THREE.Vector3(x, y, at(x, y) + 0.002)); }
   const mouth = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(smile), 30, 0.0042, 6), dark), mark = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.006, 8, 34), new THREE.MeshStandardMaterial({ color: "#d9473a", roughness: 0.8 })); mark.position.set(0, 0.25, 0.142); mark.rotation.x = 0.12; body.add(mouth, mark);
   const eyes = [1, -1].map((s) => { const e = googly(0.047, green); e.position.set(s * 0.09, 0.362, 0.066); e.rotation.y = s * 0.12; body.add(e); return e; });
-  const hat = joint(body, 0, 0.372, -0.052, helmet(0.112)); hat.rotation.x = -0.22;
+  const hat = joint(body, 0, 0.376, -0.05, sunHat(0.094)); hat.rotation.x = -0.22;
   const legs = [1, -1].map((s) => joint(body, s * 0.115, 0.075, 0, mesh(clay([egg([s * 0.02, 0.005, 0.0], [0.05, 0.058, 0.085], green, { turn: [0.35, s * 0.35, 0] }), egg([s * 0.035, -0.062, 0.07], [0.032, 0.0135, 0.052], orange, { melt: 0.02 }), ...[-0.032, 0, 0.032].map((x) => egg([s * 0.035 + x, -0.064, 0.118], [0.016, 0.0125, 0.02], orange, { melt: 0.016 }))], 0.0088))));
   const arms = [1, -1].map((s) => { const a = joint(body, s * 0.125, 0.195, 0.045), limb = mesh(new THREE.CylinderGeometry(0.019, 0.016, 1, 14).translate(0, -0.5, 0), new THREE.MeshStandardMaterial({ color: green, roughness: 0.82 })), hand = mesh(clay([egg([0, 0, 0], [0.026, 0.022, 0.026], orange), ...[-0.02, 0, 0.02].map((x) => egg([x, -0.018, 0.008], [0.0105, 0.016, 0.0105], orange, { melt: 0.012 }))], 0.0065)); a.add(limb, hand); a.userData.rig = { kind: "arm", limb, hand }; return a; });
   const tongue = joint(root, 0, 0.25, 0.135), pink = new THREE.MeshStandardMaterial({ color: "#f0708a", roughness: 0.4 }), strap = mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 1, 12).rotateX(Math.PI / 2).translate(0, 0, 0.5), pink), tip = mesh(new THREE.SphereGeometry(0.022, 16, 12), pink); tongue.add(strap, tip); tongue.userData.rig = { kind: "tongue", strap, tip };
@@ -182,10 +146,10 @@ export function cat() {
   const yawn = mesh(new THREE.SphereGeometry(0.02, 16, 12).scale(0.85, 1.15, 0.5), new THREE.MeshStandardMaterial({ color: "#7c2434", roughness: 0.8 })); yawn.position.set(0, 0.026, 0.126); head.add(yawn);
   const eyes = [1, -1].map((s) => { const e = eye(0.0265, gray); e.position.set(s * 0.062, 0.098, 0.108); e.rotation.y = s * 0.4; head.add(e); return e; });
   const ears = [1, -1].map((s) => joint(head, s * 0.108, 0.165, -0.01, mesh(clay([rod([0, -0.02, 0], [s * 0.012, 0.068, 0], 0.042, 0.009, gray, { melt: 0.02 })], 0.0078, (p, c, n) => c.lerp(pink, 0.85 * smooth(0.45, 0.8, n.z) * smooth(0.024, 0.014, Math.abs(p.x - s * 0.004)) * smooth(-0.02, 0, p.y))))));
-  const hat = joint(head, 0, 0.158, -0.005, helmet(0.112)), skirt = tutu(); skirt.position.y = 0.2; body.add(skirt);
+  const hat = joint(head, 0, 0.196, -0.005, crown(0.055)), skirt = tutu(); skirt.position.y = 0.2; body.add(skirt);
   const limb = (s, x, y, n, r) => joint(body, s * x, y, 0, mesh(clay([rod([0, 0, 0], [0, -n, 0], r, r * 0.8, gray), egg([0, -n - 0.008, 0.008], [r * 0.95, r * 0.8, r * 1.15], "#f7f3ec", { melt: 0.01 })], 0.0082)));
   const arms = [1, -1].map((s) => limb(s, 0.078, 0.3, 0.125, 0.026)), legs = [1, -1].map((s) => limb(s, 0.055, 0.125, 0.092, 0.034));
   const tail = joint(body, 0, 0.13, -0.09, mesh(clay([[0, 0, 0], [0, 0.0, -0.07], [0, 0.05, -0.12], [0, 0.12, -0.125], [0, 0.17, -0.09]].flatMap((a, i, all) => (i ? [rod(all[i - 1], a, 0.021, 0.02, i % 2 ? gray : "#5f6c80", { melt: 0.012 })] : [])), 0.0082)));
-  const loose = tutu(), spare = helmet(0.112); root.add(loose, spare);
+  const loose = tutu(), spare = crown(0.055); root.add(loose, spare);
   return { root, spin, body, head, eyes, ears, yawn, hat, skirt, arms, legs, tail, loose, spare, middle, high: 0.72 };
 }

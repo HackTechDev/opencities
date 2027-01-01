@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
-import { bake, pack } from "../../../site/scripts/art/mascots.mjs";
-import * as SHAPES from "../../../site/scripts/art/mascot-shapes.mjs";
+import { bake, MADE, pack } from "../../../site/scripts/art/mascots.mjs";
 import { checkMascots, KINDS, mascotsOf as placed, quiet } from "../src/builder/mascots.mjs";
 import { ACTS } from "../src/engine/explore/mascot-acts.ts";
 import { mascotIn, mascotOf } from "../src/engine/explore/mascot-shape.ts";
@@ -25,12 +24,11 @@ test("the checks, the jokes and the files know the same guide animals", () => {
 });
 
 test("each file is light, and the same as its script makes", () => {
-  const made = { duck: SHAPES.duck, corgi: SHAPES.corgi, chick: SHAPES.star, frog: SHAPES.frog, cat: SHAPES.cat };
   for (const kind of KINDS) {
     const file = Buffer.from(fileOf(kind));
     assert.ok(file.length < 300_000, `${kind} has ${file.length} bytes`);
     assert.ok(mascotIn(fileOf(kind)).sizes[1] / 3 < 18_000);
-    const now = pack(bake(made[kind]())), fresh = mascotIn(now.buffer.slice(now.byteOffset, now.byteOffset + now.length)), old = mascotIn(fileOf(kind));
+    const now = pack(bake(MADE[kind]())), fresh = mascotIn(now.buffer.slice(now.byteOffset, now.byteOffset + now.length)), old = mascotIn(fileOf(kind));
     // Another computer may round one number differently, so it isn't compared byte by byte.
     assert.ok(Math.abs(fresh.sizes[1] - old.sizes[1]) < old.sizes[1] * 0.02 && JSON.stringify(fresh.parts) === JSON.stringify(old.parts) && fresh.nodes.length === old.nodes.length, `run node site/scripts/art/mascots.mjs, because ${kind}.bin is old`);
   }
@@ -58,6 +56,30 @@ test("a skin that was pulled goes back to its shape", () => {
   ACTS.corgi.act(b.parts, 0, 3); assert.notDeepEqual(own, was);
   ACTS.corgi.act(b.parts, 0, null); assert.deepEqual(own, was);
   assert.ok(Math.max(...own) < 32767, "a stretched corgi still fits into the numbers");
+});
+
+/** An animal at a moment of its joke, with the spots of a joint as they are then. */
+function moment(kind) {
+  const file = mascotIn(fileOf(kind)), b = mascotOf(file, material), { position, aPlace } = b.mesh.geometry.attributes, { bones } = b.mesh.skeleton;
+  const spots = (joint, beside) => { const k = bones.indexOf(joint), out = [], to = beside.matrixWorld.clone().invert().multiply(joint.matrixWorld); for (let i = 0; i < position.count; i++) if ((aPlace ?? position).getW(i) === k) out.push(new THREE.Vector3(position.array[i * position.itemSize], position.array[i * position.itemSize + 1], position.array[i * position.itemSize + 2]).multiplyScalar(file.unit).applyMatrix4(to)); return out; };
+  return { b, p: b.parts, spots, at: (t) => { ACTS[kind].act(b.parts, t ?? 0, t); b.mesh.updateMatrixWorld(true); } };
+}
+
+test("the turtle leaves its shell behind, blushes, and gets both back in order", () => {
+  const { b, p, at } = moment("turtle"), color = b.mesh.geometry.attributes.aColor.array, was = color.slice(), shell = new THREE.Vector3(), body = new THREE.Vector3();
+  const apart = (t) => { at(t); return p.shell.getWorldPosition(shell).distanceTo(p.body.getWorldPosition(body)); };
+  assert.ok(apart(null) < 1e-6 && apart(2.5) < 1e-6);
+  for (let t = 3.3; t < 9; t += 0.1) { assert.ok(apart(t) > 0.25, `at ${t}`); assert.ok(Math.hypot(shell.x, shell.z) < 1e-6, "the shell stays where it was"); }
+  at(6); assert.deepEqual(color, was); at(8.8); assert.notDeepEqual(color, was);
+  assert.ok(apart(12.5) < 1e-6); assert.deepEqual(color, was);
+});
+
+test("the pig gets muscles, loses them over lunch, and its belt never cuts into its belly", () => {
+  const { p, at, spots } = moment("pig");
+  at(null); assert.ok(p.fat.visible && !p.fit.visible && !p.belt.visible && !p.hotdog.visible && !p.arms[0].big.visible);
+  at(8); assert.ok(!p.fat.visible && p.fit.visible && p.belt.visible && p.arms[0].big.visible);
+  for (let t = 1.6; t < 12.74; t += 0.1) { at(t); if (!p.fat.visible || p.fit.visible) continue; const { x, z } = p.halves[0].scale; for (const q of spots(p.fat, p.belt)) if (Math.abs(q.y) < 0.028) assert.ok(Math.hypot(q.x / x, q.z / z) < 1, `at ${t.toFixed(1)}`); }
+  at(14.7); assert.ok(p.fat.visible && !p.fit.visible && !p.belt.visible && !p.hotdog.visible && !p.arms[0].big.visible);
 });
 
 test("what is hidden is never drawn, and neither is what hangs on it", () => {

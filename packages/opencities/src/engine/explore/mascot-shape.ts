@@ -21,8 +21,8 @@ export type Wig = Joint & { swing(open: number, lean?: number): void };
 /** An arm or a tongue that reaches for a spot, as long as it has to be. */
 export type Reacher = Joint & { reach(x: number, y: number, z: number): void };
 export type Tool = Joint & { cup: Joint };
-/** A skin that a joke can pull. `pull` moves each corner from where it was made, or puts all of them back with null. */
-export type Skin = Joint & { bend(pull: ((p: THREE.Vector3) => void) | null): void };
+/** A skin that a joke can pull. `pull` moves each corner from where it was made, or puts all of them back with null. `tint` colors it, as much as `how` says for each corner, from 0 to 1. */
+export type Skin = Joint & { bend(pull: ((p: THREE.Vector3) => void) | null): void; tint(color: [red: number, green: number, blue: number], how: ((p: THREE.Vector3) => number) | null): void };
 
 const way = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), ahead = new THREE.Vector3(0, 0, 1);
 const reach = (o: Joint, x: number, y: number, z: number, axis: THREE.Vector3) => { const n = way.set(x, y, z).sub(o.position).length(); o.quaternion.setFromUnitVectors(axis, way.divideScalar(n || 1)); return n; };
@@ -55,11 +55,11 @@ class Joints extends THREE.Skeleton {
 
 /** One animal from its file: its mesh, and its parts by name, ready for a joke. */
 export function mascotOf<Body>(file: MascotFile, material: THREE.Material) {
-  const geometry = new THREE.BufferGeometry(), position = file.position.slice(), places = new THREE.BufferAttribute(position, 4), { unit } = file;
+  const geometry = new THREE.BufferGeometry(), position = file.position.slice(), places = new THREE.BufferAttribute(position, 4), color = file.color.slice(), colors = new THREE.BufferAttribute(color, 4, true), { unit } = file;
   // three.js reads only three numbers of a position. The paint reads the joint from the fourth.
   geometry.setAttribute("position", places); geometry.setAttribute("aPlace", places);
   geometry.setAttribute("normal", new THREE.BufferAttribute(file.normal, 4, true));
-  geometry.setAttribute("aColor", new THREE.BufferAttribute(file.color, 4, true));
+  geometry.setAttribute("aColor", colors);
   geometry.setIndex(new THREE.BufferAttribute(file.index, 1));
   const mesh = new THREE.SkinnedMesh(geometry, material), p = new THREE.Vector3();
   const joints = file.nodes.map(({ at, turn, size, off }) => { const o = new THREE.Bone(); o.position.fromArray(at); o.rotation.set(turn[0], turn[1], turn[2]); o.scale.fromArray(size); o.visible = !off; return o; });
@@ -67,13 +67,18 @@ export function mascotOf<Body>(file: MascotFile, material: THREE.Material) {
   file.nodes.forEach(({ up, skin, rig }, i) => {
     const o = joints[i]; (up < 0 ? mesh : joints[up]).add(o);
     if (skin) {
-      const [from, count] = skin; let bent = false;
+      const [from, count] = skin; let bent = false, tinted = false;
       Object.assign(o, { bend(pull: ((p: THREE.Vector3) => void) | null) {
         if (!pull && !bent) return;
         bent = Boolean(pull);
         if (!pull) position.set(file.position.subarray(from * 4, (from + count) * 4), from * 4);
         else for (let k = from * 4; k < (from + count) * 4; k += 4) { p.fromArray(file.position, k).multiplyScalar(unit); pull(p); position[k] = p.x / unit; position[k + 1] = p.y / unit; position[k + 2] = p.z / unit; }
         places.clearUpdateRanges(); places.addUpdateRange(from * 4, count * 4); places.needsUpdate = true;
+      }, tint(to: number[], how: ((p: THREE.Vector3) => number) | null) {
+        if (!how && !tinted) return;
+        tinted = Boolean(how);
+        for (let k = from * 4; k < (from + count) * 4; k += 4) { const much = how ? how(p.fromArray(file.position, k).multiplyScalar(unit)) : 0; for (let n = 0; n < 3; n++) color[k + n] = file.color[k + n] + (to[n] * 255 - file.color[k + n]) * much; }
+        colors.clearUpdateRanges(); colors.addUpdateRange(from * 4, count * 4); colors.needsUpdate = true;
       } });
     }
     if (!rig) return;

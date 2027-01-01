@@ -1,16 +1,20 @@
-// Makes the files of the guide animals, from our own code and with nobody else's models: node site/scripts/art/mascots.mjs
+// Makes the files of the guide animals, from our own code and with nobody else's models: node site/scripts/art/mascots.mjs, or with names such as `pig` for only those.
 // Each becomes one light shape with joints, in site/public/drive/mascots/. explore/mascot-shape.ts reads it, and explore/mascot-acts.ts moves the joints.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { MeshoptSimplifier } from "meshoptimizer";
 import * as THREE from "three";
+import { pig, turtle } from "./mascot-athletes.mjs";
 import * as SHAPES from "./mascot-shapes.mjs";
+
+/** What makes each of them. */
+export const MADE = { duck: SHAPES.duck, corgi: SHAPES.corgi, chick: SHAPES.star, frog: SHAPES.frog, cat: SHAPES.cat, turtle, pig };
 
 await MeshoptSimplifier.ready;
 const round = (v) => Math.round(v * 1e4) / 1e4;
 /** How far a simpler shape may be from the real one, in meters. */
 const SLACK = 0.0016;
 
-/** One mesh as plain lists, in the space of the joint that moves it. Its color is as on a screen, and its fourth number says how much it shines. */
+/** One mesh as plain lists, in the space of the joint that moves it. Its color is as on a screen, and its fourth number says how much it shines. `userData.paint` says how much its pattern matters beside its shape. */
 function skinOf(mesh, to) {
   const { material } = mesh, g = mesh.geometry.clone().applyMatrix4(to), n = g.attributes.position.count, position = new Float32Array(g.attributes.position.array), normal = new Float32Array(g.attributes.normal.array), color = new Float32Array(n * 4), c = new THREE.Color();
   if (material.side === THREE.BackSide) normal.forEach((v, i) => { normal[i] = -v; });
@@ -20,7 +24,7 @@ function skinOf(mesh, to) {
     color[i * 4 + 3] = Math.max(0, 1 - material.roughness - 0.18);
   }
   const extra = new Float32Array(n * 6);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { extra[i * 6 + k] = color[i * 4 + k] * 0.03; extra[i * 6 + 3 + k] = normal[i * 3 + k] * 0.006; }
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { extra[i * 6 + k] = color[i * 4 + k] * (mesh.userData.paint ?? 0.03); extra[i * 6 + 3 + k] = normal[i * 3 + k] * 0.006; }
   const whole = g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i), [index] = MeshoptSimplifier.simplifyWithAttributes(whole, position, 3, extra, 6, [1, 1, 1, 1, 1, 1], null, 0, SLACK, ["ErrorAbsolute"]);
   return { position, normal, color, index, before: whole.length / 3 };
 }
@@ -65,7 +69,7 @@ export function pack({ nodes, parts, position, normal, color, joint, index }) {
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const folder = new URL("../../public/drive/mascots/", import.meta.url).pathname;
   mkdirSync(folder, { recursive: true });
-  for (const [file, make] of Object.entries({ duck: SHAPES.duck, corgi: SHAPES.corgi, chick: SHAPES.star, frog: SHAPES.frog, cat: SHAPES.cat })) {
+  for (const [file, make] of Object.entries(MADE).filter(([k]) => process.argv.length < 3 || process.argv.includes(k))) {
     const shape = bake(make()), data = pack(shape);
     writeFileSync(`${folder}${file}.bin`, data);
     console.log(`${file}: ${shape.index.length / 3} triangles of ${Math.round(shape.before)}, ${shape.joint.length} corners, ${shape.nodes.length} joints, ${Math.round(data.length / 1000)} KB`);

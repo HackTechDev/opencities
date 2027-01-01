@@ -1,11 +1,8 @@
+import { blink, clamp, during, ease, mix, out, part, squash, TAU, wobble } from "./mascot-time.ts";
+import { pig, turtle } from "./mascot-sports.ts";
 import type { Eye, Googly, Joint, Reacher, Skin, Tool, Wig } from "./mascot-shape.ts";
 
-// What the guide animals do. Everything follows from the time, so a joke looks the same each time. `time` always runs, for breathing and blinking, and `t` counts the seconds of the joke. It is null while the animal only waits.
-const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x)), part = (t: number, a: number, b: number) => clamp((t - a) / (b - a)), ease = (x: number) => x * x * (3 - 2 * x), out = (x: number) => 1 - (1 - x) ** 3, mix = (a: number, b: number, k: number) => a + (b - a) * k, TAU = Math.PI * 2;
-const wobble = (t: number, from: number, fast: number, soft: number) => (t < from ? 0 : Math.sin((t - from) * fast) * Math.exp(-(t - from) * soft)), during = (t: number, a: number, b: number, soft = 0.12) => ease(part(t, a, a + soft)) * (1 - ease(part(t, b - soft, b)));
-const blink = (time: number, every: number, shift = 0) => { const p = (time + shift) % every; return p < 0.14 ? 1 - Math.abs(p / 0.07 - 1) : 0; };
-const squash = (o: Joint, k: number) => o.scale.set(1 + k * 0.5, 1 - k, 1 + k * 0.5);
-
+// What the guide animals do. mascot-sports.ts has the turtle and the pig.
 type Spot = [x: number, y: number, z: number];
 type Duck = { root: Joint; body: Joint; head: Joint; wings: Joint[]; lower: Joint; eyes: Eye[]; hat: Joint; more: Joint[]; giant: Joint; kid: Duck; legs: Joint[] };
 type Corgi = { root: Joint; body: Joint; trunk: Skin; head: Joint; tail: Joint; mouth: Joint; tongue: Joint; eyes: Eye[]; happy: Joint[]; ears: Joint[]; hat: Joint; spare: Joint; front: Joint[]; hind: Joint[] };
@@ -66,10 +63,10 @@ function corgi(c: Corgi, time: number, t: number | null) {
   const proud = walks + trots, back = ease(part(j, 2.95, 3.25)) * (1 - ease(part(j, 3.6, 3.75))), you = ease(part(j, 3.6, 3.75)) * (1 - ease(part(j, 4.1, 4.2))), seeks = during(j, 6.2, 7.3, 0.15), stare = during(j, 7.35, 8.35, 0.15), dizzy = during(j, slam + 0.1, 6.2, 0.2), idle = t === null ? 1 : 0, tilt = idle * 0.26 * ease(clamp(Math.sin(time * 0.6) * 3 - 1));
   c.head.position.set(0, 0.225 + 0.02 * proud * Math.abs(Math.sin(j * 15)), 0.385 + long);
   c.head.rotation.set(-0.2 * proud + 0.32 * strains - 0.5 * bang, 2.75 * back + 1.25 * you + 2.65 * stare + seeks * Math.sin((j - 6.2) * 6.2) * 1.0 + idle * 0.35 * Math.sin(time * 0.5), tilt + 0.05 * shakes + 0.28 * dizzy * Math.sin((j - slam) * 11));
-  // Its helmet flies off and comes down on the wrong end.
+  // Its hat flies off and comes down on the wrong end.
   const flies = part(j, slam, slam + 0.95), onBack = j > slam && j < 8.45, returns = part(j, 8.45, 8.8); c.hat.visible = !onBack; c.spare.visible = onBack;
-  c.hat.position.set(0, 0.142 + 0.25 * Math.sin(returns * Math.PI) * (returns < 1 ? 1 : 0), -0.005); c.hat.rotation.set(-0.1 + 0.08 * proud * Math.sin(j * 30), returns > 0 && returns < 1 ? returns * TAU : 0, 0.05 + 0.03 * shakes);
-  const s = c.spare; s.position.set(0.02 * swing, mix(0.38, 0.168, flies) + 1.05 * Math.sin(flies * Math.PI), mix(0.38, 0.03, flies)); s.rotation.set(-flies * TAU - 0.08 * flies, flies * Math.PI, 0.16 * swing + 0.25 * wobble(j, slam + 0.95, 18, 5));
+  c.hat.position.set(0, 0.178 + 0.25 * Math.sin(returns * Math.PI) * (returns < 1 ? 1 : 0), -0.005); c.hat.rotation.set(-0.1 + 0.08 * proud * Math.sin(j * 30), returns > 0 && returns < 1 ? returns * TAU : 0, 0.05 + 0.03 * shakes);
+  const s = c.spare; s.position.set(0.02 * swing, mix(0.4, 0.172, flies) + 1.05 * Math.sin(flies * Math.PI), mix(0.38, 0.03, flies)); s.rotation.set(-flies * TAU - 0.08 * flies, flies * Math.PI, 0.16 * swing + 0.25 * wobble(j, slam + 0.95, 18, 5));
   c.ears.forEach((e, i) => { const q = i ? -1 : 1; e.rotation.set(-0.12 - 0.5 * strains, q * 0.25, -q * (0.92 + 0.1 * Math.sin(time * 1.7 + i) * idle + 0.3 * bang + 0.14 * proud * Math.sin(j * 30) - 0.45 * (back + you))); });
   c.tail.rotation.set(0, 0, 0.12 * swing + (idle * 0.4 + 0.8 * wag + 0.4 * walks) * Math.sin(time * 21)); c.tail.position.x = 0.012 * swing;
   const fright = Math.max(out(part(j, 3.25, 3.33)) * (1 - ease(part(j, 4.1, 4.2))), out(part(j, twang, twang + 0.06)) * (1 - ease(part(j, 6.05, 6.2)))), pleased = proud > 0.5 || during(j, 0.2, 0.7) > 0.5;
@@ -115,11 +112,11 @@ function chick(c: Chick, time: number, t: number | null) {
 
 /** A frog shoots its tongue at a fly, and gets its own plunger in the face. */
 function frog(c: Frog, time: number, t: number | null) {
-  const j = t ?? -1, idle = t === null, long = 0.44, held: Spot = [-0.27, 0, 0.17], top = 0.462, plop = 2.86, pop = 6.0, lands = 7.35, T = c.tool, stuck = j >= plop && j < pop, home = part(j, 10.7, 11.25);
+  const j = t ?? -1, idle = t === null, long = 0.44, held: Spot = [-0.27, 0, 0.17], top = 0.444, plop = 2.86, pop = 6.0, lands = 7.35, T = c.tool, stuck = j >= plop && j < pop, home = part(j, 10.7, 11.25);
   // It pulls three times, harder each time, and its face comes along.
   const tug = (a: number, b: number, k: number) => k * during(j, a, b, 0.22), pull = stuck ? tug(3.85, 4.4, 0.05) + tug(4.5, 5.1, 0.12) + 0.26 * ease(part(j, 5.2, 5.85)) + (j > 5.2 ? 0.008 * Math.sin(j * 80) : 0) : j >= pop ? 0.13 * Math.cos((j - pop) * 38) * Math.exp(-(j - pop) * 5) : 0, tries = stuck && j > 3.7 ? 1 : 0;
   c.skin.bend(Math.abs(pull) < 1e-4 ? null : (p) => { if (p.z > 0.02) p.z += pull * Math.exp(-(p.x ** 2 + (p.y - 0.25) ** 2) / 0.0062) * clamp((p.z - 0.02) / 0.06); });
-  // The plunger: in its hand, on its face, in the air, on its helmet, and back.
+  // The plunger: in its hand, on its face, in the air, on its hat, and back.
   const boing = wobble(j, plop, 34, 2.6), sway = wobble(j, lands, 20, 3); T.visible = true;
   if (j < 2.7) { T.position.set(...held); T.rotation.set(0, 0, 0.05 * wobble(j, 2.36, 60, 5)); }
   else if (j < plop) { const k = part(j, 2.7, plop) ** 1.5; T.position.set(mix(held[0], 0, k), mix(held[1], 0.25, k) + 0.3 * Math.sin(k * Math.PI), mix(held[2], 0.155, k) + 0.25 * Math.sin(k * Math.PI)); T.rotation.set(mix(0, Math.PI / 2, k), 0, -TAU * k); }
@@ -141,7 +138,7 @@ function frog(c: Frog, time: number, t: number | null) {
   const falls = ease(part(j, pop, pop + 0.22)) * (1 - ease(part(j, 6.75, 7.1))), hit = wobble(j, plop, 26, 7) + 0.9 * wobble(j, lands, 26, 8), aims = during(j, 1.65, 2.28, 0.15), cool = during(j, 1.7, 2.28, 0.1), oh = during(j, 2.42, plop, 0.06), numb = during(j, plop, 3.75, 0.08), stare = during(j, 8.95, 10.6, 0.15), breath = Math.sin(time * 2.4) * 0.014;
   c.body.rotation.set(-1.32 * falls - 0.14 * aims + 0.1 * during(j, 2.28, 2.6, 0.05) - 0.35 * ease(part(j, 5.2, 5.9)) * (j < pop ? 1 : 0) + 0.12 * tries * pull * 4, 0, 0.02 * tries * Math.sin(j * 52)); c.body.position.set(0, 0.02 * falls, 0); squash(c.body, breath + 0.2 * hit);
   if (stuck) { T.position.applyQuaternion(c.body.quaternion); T.quaternion.premultiply(c.body.quaternion); }
-  if (idle) c.body.position.y = 0; c.hat.rotation.set(-0.22 - 0.12 * Math.abs(hit), 0, 0.05 * Math.sin(j * 40) * tries); c.hat.position.y = 0.372;
+  if (idle) c.body.position.y = 0; c.hat.rotation.set(-0.22 - 0.12 * Math.abs(hit), 0, 0.05 * Math.sin(j * 40) * tries); c.hat.position.y = 0.376;
   c.mouth.visible = !stuck; c.mouth.scale.y = 1 - 0.85 * stare; c.mouth.position.y = 0.262 * 0.85 * stare; c.mark.visible = j >= pop && j < 11.2; c.mark.scale.setScalar(1 + 0.1 * Math.max(0, pull)); c.mark.position.z = 0.142 + 0.9 * pull;
   const wide = Math.max(oh, 0.55 * numb, tries ? 0.35 + 2.4 * pull : 0, during(j, pop, 6.9, 0.05)), chase = !idle && j < 1.6, looksAt = [clamp((F.position.x - 0) * -1.6, -0.9, 0.9) * -1, clamp((F.position.y - 0.36) * 1.6, -0.6, 0.9)];
   const shut = idle ? blink(time, 3.7, 1.9) : wide > 0.1 ? blink(j, 50, 46.7) : Math.max(0.46 * cool, 0.5 * stare, blink(j, 50, 42.35));
@@ -170,11 +167,11 @@ function cat(c: Cat, time: number, t: number | null) {
   c.arms.forEach((a, i) => { const s = i ? -1 : 1, z = 0.5 + 2.15 * over + 1.55 * wideOf - 0.25 * (crouch1 + crouch2) + panics * (1.3 + 0.7 * Math.sin(j * 50 + i)) + 1.1 * flat + (f1 > 0 && f1 < 1 ? 1.9 : 0); a.rotation.set(-0.45 * over - 0.15 + 0.5 * (crouch1 + crouch2), 0, s * z); });
   c.legs.forEach((l, i) => { const s = i ? -1 : 1, lift = i ? during(j, 1.2, 2.95, 0.2) : 0, tuck = f1 > 0 && f1 < 1 ? Math.sin(f1 * Math.PI) : 0; l.position.y = 0.125 - 0.01 * lift; l.rotation.set(-0.9 * tuck + panics * 0.8 * Math.sin(j * 44 + i * 3) - (i ? 0 : 0.25 * curtsy) + (i ? 0.35 * curtsy : 0), 0, s * (0.1 + 1.0 * lift + 0.5 * end * i)); });
   c.head.position.y = 0.345; c.head.rotation.set(-0.16 * toes + 0.22 * curtsy - 0.15 * tada - 0.12 * end + 0.12 * (crouch1 + crouch2) - 0.3 * during(j, 8.65, neck, 0.05), idle ? 0.3 * Math.sin(time * 0.55) : 0, 0.1 * tada + 0.1 * end + (idle ? 0.06 * Math.sin(time * 0.8) : 0)); squash(c.head, 0.2 * clonk);
-  // The tutu and the helmet come down by themselves, long after the cat.
+  // The tutu and the crown come down by themselves, long after the cat.
   const lost = j > up2 + 1 && j < bonk, bare = f2 >= 1 && back < 1, drift = part(j, 6.95, neck), S = c.skirt, L = c.loose;
   S.visible = !(f2 >= 1 && back < 1); S.position.y = 0.2 + 0.02 * spins; S.rotation.set(0.03 * wiggle, 0.3 * wiggle, 0); S.scale.set(1 + 0.16 * spins, 1 - 0.5 * spins, 1 + 0.16 * spins);
   L.visible = bare; const mane = [0, 0.425, -0.012]; L.position.set(0.2 * Math.sin(drift * 9) * (1 - drift), mix(2.3, mane[1], drift ** 0.9), mane[2]); L.rotation.set(mix(0.1, 1.28, ease(part(drift, 0.8, 1))), 0, 0.3 * Math.cos(drift * 9) * (1 - drift)); L.scale.setScalar(1 + 0.36 * ease(part(drift, 0.5, 0.8)) - 0.36 * back + 0.1 * wobble(j, neck, 22, 6)); if (back > 0) { L.position.y = mix(mane[1], 0.2, back); L.rotation.x = 1.28 * (1 - back); }
-  c.hat.visible = !lost; c.hat.position.y = 0.158 + 0.03 * Math.max(0, wobble(j, down1, 24, 7)); c.hat.rotation.set(-0.1, 0, 0.04 + 0.22 * wobble(j, bonk, 18, 4)); const H = c.spare, k = part(j, 9.45, bonk); H.visible = k > 0 && k < 1; H.position.set(0, mix(2.2, 0.51, k * k), 0); H.rotation.set(0, 0, 0.5 * (1 - k));
+  c.hat.visible = !lost; c.hat.position.y = 0.196 + 0.03 * Math.max(0, wobble(j, down1, 24, 7)); c.hat.rotation.set(-0.1, 0, 0.04 + 0.22 * wobble(j, bonk, 18, 4)); const H = c.spare, k = part(j, 9.45, bonk); H.visible = k > 0 && k < 1; H.position.set(0, mix(2.2, 0.55, k * k), 0); H.rotation.set(0, 0, 0.5 * (1 - k));
   // Dignity above all.
   const fright = Math.max(panics, falls > 0 && falls < 1 ? 1 : 0, 0.85 * during(j, splat, 8.0, 0.04)), serene = toes > 0.5 || curtsy > 0.6 || (tada > 0.5), shut = idle ? 0.28 + 0.7 * blink(time, 4.4, 2) : serene ? 1 : Math.max(0.5 * during(j, 8.05, 10.3, 0.1), 0.95 * end, blink(j, 50, 41.4), 0.28 * (crouch1 || crouch2 ? 0 : 1));
   c.eyes.forEach((e) => { e.mood(shut, fright, 0, 0); });
@@ -186,4 +183,5 @@ function cat(c: Cat, time: number, t: number | null) {
 /** Every guide animal: how many seconds its joke takes, and how it moves. `KINDS` in builder/mascots.mjs lists the same names for the checks. */
 export const ACTS: Record<string, { long: number; high: number; /** Where its joke takes it, in meters to its left and ahead. */ walks?: [left: number, ahead: number]; act: (parts: never, time: number, t: number | null) => void }> = {
   duck: { long: 11.4, high: 0.7, act: duck }, corgi: { long: 10.2, high: 0.72, walks: [-1.44, 0.92], act: corgi }, chick: { long: 12, high: 0.74, act: chick }, frog: { long: 11.8, high: 0.55, act: frog }, cat: { long: 12.4, high: 0.72, act: cat },
+  turtle: { long: 12.6, high: 0.52, act: turtle }, pig: { long: 14.8, high: 0.62, act: pig },
 };

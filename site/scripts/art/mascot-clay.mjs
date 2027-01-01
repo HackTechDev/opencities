@@ -1,4 +1,4 @@
-// Soft bodies, like clay: a few round pieces melt into each other, and their colors with them. site/scripts/art/mascot-shapes.mjs uses it.
+// Soft bodies, like clay: a few round pieces melt into each other, and their colors with them. site/scripts/art/mascot-shapes.mjs and mascot-athletes.mjs use it.
 import * as THREE from "three";
 
 const v = (a) => new THREE.Vector3(...a);
@@ -15,6 +15,9 @@ export const rod = (from, to, r0, r1, color, { melt = 0.03 } = {}) => {
   const a = v(from), b = v(to), ab = b.clone().sub(a), n = ab.lengthSq(), q = new THREE.Vector3(), r = Math.max(r0, r1);
   return { melt, color: new THREE.Color(color), low: a.clone().min(b).subScalar(r), high: a.clone().max(b).addScalar(r), far(p) { const t = Math.min(1, Math.max(0, q.copy(p).sub(a).dot(ab) / n)); return q.copy(p).sub(a).addScaledVector(ab, -t).length() - (r0 + (r1 - r0) * t); } };
 };
+
+/** Cuts away wherever `off` is above 0, with a clean edge. */
+export const cut = (pieces, off) => pieces.map((o) => ({ ...o, far: (p) => Math.max(o.far(p), off(p)) }));
 
 /** Turns the pieces into one smooth skin. `paint` may change the color of a spot. */
 export function clay(pieces, cell = 0.012, paint) {
