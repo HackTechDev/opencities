@@ -1,4 +1,4 @@
-import { meaning } from "./gesture.ts";
+import { meaning, zoomAt } from "./gesture.ts";
 import { sunFlare } from "./flare.ts";
 import { solid } from "./solid.ts";
 import { carVertex } from "./shaders.ts";
@@ -1211,7 +1211,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
 
   const fingers = new Map<number, [number, number]>();
   let walked = 0, doing: "tilt" | "pinch" | null = null, began: [number, number][] = [];
-  const two = () => { const [a, b] = [...fingers.values()]; return { gap: Math.hypot(a[0] - b[0], a[1] - b[1]), lean: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+  const two = ([a, b]: [number, number][]) => ({
+    gap: Math.hypot(a[0] - b[0], a[1] - b[1]), lean: Math.atan2(b[1] - a[1], b[0] - a[0]),
+    middle: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const,
+  });
+  const zoomDistance = (by: number) => Math.min(place.reach * 1.9, Math.max(NEAREST, goal.distance * by));
   /** Slides the map with the pointer, so the ground stays under it. */
   const slide = (dx: number, dy: number) => {
     const per = (2 * goal.distance * Math.tan((camera.fov * Math.PI) / 360)) / height, across = -dx * per, along = (-dy * per) / Math.max(0.35, Math.sin(goal.rise));
@@ -1246,7 +1250,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const dx = e.clientX - was[0], dy = e.clientY - was[1];
       walked += Math.abs(dx) + Math.abs(dy);
       if (fingers.size === 2) {
-        const a = two();
+        const a = two(doing ? [...fingers.values()] : began);
         fingers.set(e.pointerId, [e.clientX, e.clientY]);
         // Once it is clear what the fingers are doing, they keep doing it until they lift.
         const now = [...fingers.values()];
@@ -1254,13 +1258,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         // Up looks toward the horizon, and down looks from above.
         if (doing === "tilt") goal.rise += (dy / 2) * 0.007;
         if (doing === "pinch") {
-          const b = two(), twist = b.lean - a.lean, r = view.getBoundingClientRect(), was = goal.distance;
-          goal.angle += Math.atan2(Math.sin(twist), Math.cos(twist));
-          slide(dx / 2, dy / 2);
-          // Zooms toward the fingers. The view is centered a little below the middle of the map.
-          const to = Math.min(place.reach * 1.9, Math.max(NEAREST, was * (a.gap / Math.max(1, b.gap)))), k = 1 - to / was;
-          slide((r.left + r.width / 2 - (now[0][0] + now[1][0]) / 2) * k, (r.top + r.height * 0.6 - (now[0][1] + now[1][1]) / 2) * k);
-          goal.distance = to;
+          const b = two(now), twist = b.lean - a.lean;
+          zoomAt(goal, camera, view.getBoundingClientRect(), zoomDistance(a.gap / Math.max(1, b.gap)), a.middle, b.middle, Math.atan2(Math.sin(twist), Math.cos(twist)));
         }
       } else if (fingers.size === 1 && doing !== "tilt") {
         fingers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -1307,7 +1306,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
   };
   for (const [name, f] of Object.entries(on)) view.addEventListener(name, f as EventListener);
-  view.addEventListener("wheel", (e) => { reveal(); e.preventDefault(); if (vehicle?.frame) return; goal.distance *= Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.0035)); nudge(); }, { passive: false });
+  view.addEventListener("wheel", (e) => {
+    reveal(); e.preventDefault();
+    if (vehicle?.frame) return;
+    const by = Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.0035));
+    zoomAt(goal, camera, view.getBoundingClientRect(), zoomDistance(by), [e.clientX, e.clientY]);
+    nudge();
+  }, { passive: false });
   // A new size wipes the picture. So the old one stays until the next is drawn, or the map would flash black.
   const sizes = new ResizeObserver(() => { if (opened) { resized = true; wake(); } else resize(); });
   sizes.observe(box);
