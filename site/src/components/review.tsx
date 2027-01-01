@@ -10,7 +10,7 @@ import { T, useText } from "@/components/text";
 import { NotSent, NotUndone, Toast } from "@/components/toast";
 import { alone, decide, saveRules, sendLifts, undo, type CheckedLift } from "@/lib/ask";
 import { REPO } from "@/lib/brand";
-import { aged, doesOf, goOf, isSent, saidOf, type Answer, type No, type Outcome } from "@/lib/decide";
+import { aged, doesOf, doneGo, goOf, isSent, saidOf, type Answer, type No, type Outcome } from "@/lib/decide";
 import { answers, approvedBefore, barred, canRelease, cardKeyOf, clashes, backOf, copied, frontOf, glanceOf, keptOf, optionsOf, PLAIN, pointsOf, refreshed, restore, SECTIONS, shaOf, withPoint, type Choice, type Item, type Review } from "@/lib/decisions";
 import { addressIn, type Key } from "@/lib/language";
 import { afterBack, heldPicks, holdNote, keepsLift, liftOf, submitProgress, type Held, type Lift } from "@/lib/lifts";
@@ -306,7 +306,7 @@ export function ReviewQueue({ b, first }: { b: Review; first: Trains | null }) {
   const me = may ? account!.who!.login : null;
   const [asking, setAsking] = useState<{ list: Decided[]; lifts: Held[]; me: string } | null>(null), [sent, setSent] = useState<Sent[]>([]);
   const [lifts, setLifts] = useState<Record<number, Lift>>({}), [holdResults, setHoldResults] = useState<Record<number, HoldResult>>({}), [batch, setBatch] = useState<{ pulls: number[]; holds: number[]; ordinary: boolean } | null>(null), inFlight = useRef(false);
-  const [choices, setChoices] = useState<Record<number, Choice>>({}), [who, setWho] = useState(""), [old, setOld] = useState(false), [said, setSaid] = useState<"" | "copied" | "manual">(""), [text, setText] = useState("");
+  const [stored, setChoices] = useState<Record<number, Choice>>({}), [who, setWho] = useState(""), [old, setOld] = useState(false), [said, setSaid] = useState<"" | "copied" | "manual">(""), [text, setText] = useState("");
   const [picked, setPicked] = useState<Shown | "">("person"), [open, setOpen] = useState(0), [stay, setStay] = useState<Record<number, Tab>>({}), [toast, setToast] = useState<{ pulls: number[]; rules: string[]; undoing?: boolean } | null>(null);
   const at = live?.at ?? b.queue.at, since = useClock(at), clock = Date.parse(since);
   const [rulePicks, setRulePicks] = useState<Record<string, RulePick>>({}), [ruleSent, setRuleSent] = useState<RuleResult[]>([]), [ruleActions, setRuleActions] = useState<Record<string, RuleAction>>({}), alive = useRef(true);
@@ -333,6 +333,8 @@ export function ReviewQueue({ b, first }: { b: Review; first: Trains | null }) {
   }, [submitting, undoing]);
 
   const all = useMemo(() => b.items.filter((i) => !isGone(live, i.number, b.queue.at)).map((i) => againTab(rulesTab(refreshed(i, live?.pulls[i.number]), rulesNow, Date.parse(live?.at ?? b.queue.at)), trains, b.queue.at)), [b.items, b.queue.at, live, rulesNow, trains]);
+  // A Go for a commit that is cleared already is done, so it neither brings that pull request back to Needs a person nor is sent again. It stays kept, because the list can be minutes old: once the pull request needs a person again, its Go is back.
+  const choices = useMemo(() => Object.fromEntries(Object.entries(stored).filter(([n]) => { const i = all.find((x) => x.number === +n); return !i || !doneGo(stored[+n], i); })) as Record<number, Choice>, [stored, all]);
   const byNumber = useMemo(() => new Map(all.map((i) => [i.number, i])), [all]), validLift = (l: Lift) => lifts[l.number] === l && keepsLift(l, byNumber.get(l.number), b, me);
   const latestLift = useRef(validLift);
   useLayoutEffect(() => { latestLift.current = (l) => lifts[l.number] === l && keepsLift(l, byNumber.get(l.number), b, me); }, [lifts, byNumber, b, me]);
