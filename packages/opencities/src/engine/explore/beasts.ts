@@ -294,7 +294,7 @@ export function beastsOf(scene: THREE.Scene, world: Pick<World, "ground" | "fits
     b.x = x; b.z = z; b.y = world.ground(x, z);
     if (!i && h.mood !== "calm" && h.way.way === "pack") { const last = h.trail[h.trail.length - 1]; if (!last || far(last, b) > 0.5) h.trail.push({ x: b.x, z: b.z }); }
     const { legs } = drawn.get(h.kind)!.shape.build, [walks, runs] = paces(h, b);
-    b.step += Math.min(7.5 * dt, go / (stride(legs[1][0][0] * big * b.size, runs) * Math.max(0.35, walks)));
+    b.step += Math.min(10 * dt, go / (stride(legs[1][0][0] * big * b.size, runs) * Math.max(0.35, walks)));
   };
   /** How much it walks, and how much it runs. */
   const paces = (h: Herd, b: Beast) => [clamp(b.speed / (h.way.walk * 0.6)), clamp((b.speed - h.way.walk * 1.6) / Math.max(0.5, h.way.run * 0.55 - h.way.walk * 1.6))];

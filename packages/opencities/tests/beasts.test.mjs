@@ -86,13 +86,16 @@ test("a foot that stands doesn't slide", () => {
   for (const run of [0, 1]) { const back = 2 * Math.sin(SWING[run]) * 0.8; assert.ok(Math.abs(back - stride(0.8, run) * DOWN[run]) < 1e-9); }
 });
 test("steps fit the way, also when a small animal runs", async () => {
-  // Foxes and gazelles take up to seven steps a second, and once they were held at five.
+  // Foxes and gazelles take seven steps a second or more, and once they were held at five.
   for (const kind of ["red-fox", "dorcas-gazelle", "coyote", "elk"]) {
-    const { run, me } = await here([kind]), h = run(20).find((h) => h.kind === kind), { build } = read(kind), [b] = h.all; let way = 0, steps = 0, last = { x: b.x, z: b.z, step: b.step, yaw: b.yaw };
-    Object.assign(me, { x: b.x + 4, z: b.z, y: ground(b.x + 4, b.z) });
-    run(8, () => { const go = gap(b, last); if (b.speed > h.way.run * 0.8 && go > 0) { way += go; steps += b.step - last.step; } last = { x: b.x, z: b.z, step: b.step }; }, { speed: 6 });
-    const long = stride(build.legs[1][0][0] * build.high * b.size, 1);
-    assert.ok(way > 5, `${kind} ran only ${way} m`); assert.ok(Math.abs(steps * long - way) < way * 0.08, `${kind}: its steps cover ${steps * long} m of ${way}`);
+    const { build } = read(kind); let way = 0, steps = 0;
+    for (let k = 0; k < 40 && way < 30; k++) {
+      const { run, me } = await here([kind]), h = run(20).find((h) => h.kind === kind), b = h?.all[0]; if (!b) continue;
+      const long = stride(build.legs[1][0][0] * build.high * b.size, 1), a = Math.random() * 6.3; let last = { x: b.x, z: b.z, step: b.step };
+      Object.assign(me, { x: b.x + Math.cos(a) * 4, z: b.z + Math.sin(a) * 4 }); me.y = ground(me.x, me.z);
+      run(8, () => { if (b.speed > h.way.run * 0.6) { way += gap(b, last); steps += (b.step - last.step) * long; } last = { x: b.x, z: b.z, step: b.step }; }, { speed: 6 });
+    }
+    assert.ok(way >= 30, `${kind} ran only ${way} m`); assert.ok(Math.abs(steps - way) < way * 0.06, `${kind}: its steps cover ${steps} m of ${way}`);
   }
 });
 test("a park whose animals this viewer doesn't know stays empty", async () => {
