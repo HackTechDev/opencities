@@ -15,7 +15,7 @@ cat <<EOF
   <key>ProgramArguments</key><array>
     <string>/bin/launchctl</string><string>asuser</string><string>$uid</string>
     <string>/usr/bin/sudo</string><string>-H</string><string>-u</string><string>$agent</string>
-    <string>/usr/bin/env</string><string>PATH=$(dirname "$gh"):/usr/bin:/bin:/usr/sbin:/sbin</string><string>GH_HOST=github.com</string>
+    <string>/usr/bin/env</string><string>PATH=/usr/bin:/bin:/usr/sbin:/sbin</string><string>OC_GH=$gh</string>
     <string>/Library/OpenCitiesSpeed/node</string><string>/Library/OpenCitiesSpeed/fetch/mini/fetch.mjs</string>$arg
   </array>
   <key>StandardOutPath</key><string>/Library/OpenCitiesSpeed/log.txt</string>
