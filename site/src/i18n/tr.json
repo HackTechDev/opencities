@@ -162,7 +162,7 @@
   "pets.taken": "Ziyaretçilerin geldiği yerde zaten başka bir evcil hayvan yaşıyor.",
   "pets.start": "Ziyaretçilerin geldiği yer",
   "pets.welcome": "{place}: Hoş geldin!",
-  "pets.lines": "Bana tıkladın. Artık arkadaşız.|Bana atıştırmalık söz verilmişti.|Konuşabildiğimi kimseye söyleme.|Burada kira ödemeden yaşıyorum.|Dikkat, ben profesyonelim.|Bütün gün buna çalıştım. İzle!|Sonunda bir seyirci!|Geri geleceğini biliyordum.|Bu şehri ben yönetiyorum. Henüz kimse bilmiyor.|Fotoğraf yok, lütfen. Peki, bir tane.",
+  "pets.lines": "Bana tıkladın. Artık arkadaşız.|Bana atıştırmalık sözü verilmişti.|Konuşabildiğimi kimseye söyleme.|Burada kira ödemeden yaşıyorum.|Dikkat, ben profesyonelim.|Bütün gün buna çalıştım. İzle!|Sonunda bir seyirci!|Geri geleceğini biliyordum.|Buradaki bütün kestirmeleri bilirim.|Fotoğraf yok, lütfen. Peki, bir tane.",
   "pets.find": "Binalarında ara",
   "pets.send": "GitHub'da devam et",
   "pets.send.text": "GitHub her şey doldurulmuş olarak açılır. Yeşil düğmesine bas, evcil hayvanın yaklaşık 15 dakika sonra burada olur. Yerini değiştirmek için geri gel ve yeniden seç.",

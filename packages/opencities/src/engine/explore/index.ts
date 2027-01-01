@@ -709,6 +709,8 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
     animals(on: boolean) { wild = on; if (!on) animals?.clear(); },
     /** Somebody clicked at the end of this ray. Gives whether a pet was there, which then answers. */
     greet: (ray: THREE.Ray) => company?.tap(ray) ?? false,
+    /** Whether a click at the end of this ray would reach a pet. */
+    meets: (ray: THREE.Ray) => company?.under(ray) ?? false,
     /** The pets that are drawn now. */
     pets: () => company?.shown() ?? [],
     get named() { return named; },

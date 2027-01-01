@@ -99,7 +99,8 @@ export function arrowOf() {
 /** Cuts a text into rows, so a long one fits on a phone. Languages without spaces are cut between words too, and no row begins with a comma. */
 export function rowsOf(text: string, wide: (text: string) => number, most: number) {
   const rows = [""];
-  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)) { const now = rows[rows.length - 1]; if (now.trim() && !/^[\p{P}\p{M}\s]+$/u.test(segment) && wide(now + segment) > most) rows.push(segment); else rows[rows.length - 1] += segment; }
+  // Older browsers can only cut at spaces.
+  for (const segment of Intl.Segmenter ? Array.from(new Intl.Segmenter(undefined, { granularity: "word" }).segment(text), (s) => s.segment) : text.split(/(?<= )/)) { const now = rows[rows.length - 1]; if (now.trim() && !/^[\p{P}\p{M}\s]+$/u.test(segment) && wide(now + segment) > most) rows.push(segment); else rows[rows.length - 1] += segment; }
   return rows.map((r) => r.trim());
 }
 
@@ -110,7 +111,7 @@ export function speechOf(text: string) {
   const rows = rowsOf(text, (t) => g.measureText(t).width, 520), high = 36 + row * rows.length, wide = Math.ceil(Math.max(...rows.map((r) => g.measureText(r).width))) + 64;
   canvas.width = wide + edge * 2; canvas.height = high + 24 + edge * 2;
   // Changing the size clears what was set.
-  g.font = font; g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 10; g.shadowOffsetY = 4; g.fillStyle = "#fff";
+  g.font = font; g.direction = /[\u0590-\u08ff]/.test(text) ? "rtl" : "ltr"; g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 10; g.shadowOffsetY = 4; g.fillStyle = "#fff";
   g.beginPath(); g.roundRect(edge, edge, wide, high, 34);
   const x = canvas.width / 2, y = edge + high - 1;
   g.moveTo(x + 18, y); g.lineTo(x, y + 24); g.lineTo(x - 18, y); g.fill();

@@ -30,7 +30,7 @@ const HOP = 0.5, HIGH = 0.24, TAKES = 0.4;
 /** How near it hops to a visitor and to another pet, in meters. */
 const APART = 1.9, BESIDE = 2.6;
 /** How near it hops to simulated people, and how much room they leave it, in meters. */
-const CROWD = 1.3, LEFT = 1;
+const CROWD = 1.3, LEFT = RANGE + 0.5;
 /** How far from a wall it stops, so its joke has room. */
 const ROOM = 1.9;
 const turned = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -91,12 +91,12 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
   const toward = (o: One, me: { x: number; z: number }) => Math.atan2(me.x - o.at!.x, me.z - o.at!.z);
   /** Which way it looks in its joke: to the visitor, or past them if the joke would take it into a wall or onto a street. Null without any room. */
   const aim = (o: One, me: { x: number; z: number }) => {
-    const to = toward(o, me), walk = ACTS[o.pet.kind].walks;
-    if (!walk) return to;
-    return [to, to + 0.8, to - 0.8, o.out, to + 1.6, to - 1.6, to + 2.4, to - 2.4, to + Math.PI].find((a) => {
-      const s = Math.sin(a) * SIZE, c = Math.cos(a) * SIZE, x = o.at!.x + walk[0] * c + walk[1] * s, z = o.at!.z + walk[1] * c - walk[0] * s;
+    const to = toward(o, me), { reaches } = ACTS[o.pet.kind];
+    if (!reaches) return to;
+    return [to, to + 0.8, to - 0.8, o.out, to + 1.6, to - 1.6, to + 2.4, to - 2.4, to + Math.PI].find((a) => reaches.every(([side, ahead]) => {
+      const s = Math.sin(a) * SIZE, c = Math.cos(a) * SIZE, x = o.at!.x + side * c + ahead * s, z = o.at!.z + ahead * c - side * s;
       return room(x, world.ground(x, z), z, 0.6) && roads.edge(x, z) > 0;
-    }) ?? null;
+    })) ?? null;
   };
   /** A few hops to a free place near its spot, or null if the first place it thinks of isn't free. Then it thinks again a little later. */
   const trip = (o: One, me: { x: number; z: number }): Trip | null => {
@@ -140,6 +140,18 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
     // The patch stays under whoever walks away.
     const root = (parts as { root: THREE.Object3D }).root.position, s = Math.sin(o.turn) * SIZE, c = Math.cos(o.turn) * SIZE;
     o.shade!.position.set(at.x + root.x * c + root.z * s, at.y + 0.02, at.z + root.z * c - root.x * s);
+  };
+  /** The pet at the end of a ray, for somebody who is near enough. */
+  const under = (ray: THREE.Ray): One | null => {
+    let hit: One | null = null, near = Infinity;
+    for (const o of all) if (o.body && o.far <= HEARS) {
+      const root = (o.body.parts as { root: THREE.Object3D }).root.position, high = (ACTS[o.pet.kind].high * SIZE) / 2, middle = new THREE.Vector3(root.x, 0, root.z).multiplyScalar(SIZE).applyAxisAngle(THREE.Object3D.DEFAULT_UP, o.turn).add(o.at!); middle.y += high;
+      const at = ray.intersectSphere(new THREE.Sphere(middle, Math.max(1, high)), new THREE.Vector3()), far = at ? at.distanceTo(ray.origin) : Infinity;
+      if (far < near) { hit = o; near = far; }
+    }
+    // Nobody hears it through a wall.
+    for (let d = 0.5; hit && d < near; d += 0.5) { const { x, y, z } = ray.at(d, head); if (world.push({ x, y, z }, 0.05, 0.1)) hit = null; }
+    return hit;
   };
   return {
     /** `me` is where the visitor is, and `speed` how fast they go, in meters per second. */
@@ -189,7 +201,7 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
           const way = due && !o.trip ? aim(o, me) : toward(o, me), by = turned(o.turn, way ?? toward(o, me));
           if (way === null) { o.rest = 2; hush(o); }
           if (!calm) o.turn += by * (1 - Math.exp(-dt * 5));
-          // One at a time, and not for somebody who drives past.
+          // By itself only one at a time, and not for somebody who drives past. Whoever was clicked doesn't wait for the others.
           if (due && !o.trip && way !== null && Math.abs(by) < 0.35) { o.joke = 0; o.met = true; hush(o); }
         } else if ((o.joke += dt) >= ACTS[o.pet.kind].long) { o.joke = null; o.rest = REST; }
         pose(o);
@@ -202,14 +214,7 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
     },
     /** Somebody clicked. The pet under it answers, and then tells its joke. Gives whether there was one. */
     tap(ray: THREE.Ray) {
-      let hit: One | null = null, near = Infinity;
-      for (const o of all) if (o.body && o.far <= HEARS) {
-        const root = (o.body.parts as { root: THREE.Object3D }).root.position, high = (ACTS[o.pet.kind].high * SIZE) / 2, middle = new THREE.Vector3(root.x, 0, root.z).multiplyScalar(SIZE).applyAxisAngle(THREE.Object3D.DEFAULT_UP, o.turn).add(o.at!); middle.y += high;
-        const at = ray.intersectSphere(new THREE.Sphere(middle, Math.max(1, high)), new THREE.Vector3()), far = at ? at.distanceTo(ray.origin) : Infinity;
-        if (far < near) { hit = o; near = far; }
-      }
-      // Nobody hears it through a wall.
-      for (let d = 0.5; hit && d < near; d += 0.5) { const { x, y, z } = ray.at(d, head); if (world.push({ x, y, z }, 0.05, 0.1)) hit = null; }
+      const hit = under(ray);
       if (!hit) return false;
       if (hit.joke !== null || !lines.length) return true;
       const others = lines.filter((l) => l !== said); said = others[Math.floor(Math.random() * others.length)] ?? lines[0];
@@ -217,6 +222,8 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
       if (hit.speech) { hit.speech.dispose(); hit.speech = null; hit.hello = HELLO; }
       return true;
     },
+    /** Whether a click there would reach a pet. */
+    under: (ray: THREE.Ray) => under(ray) !== null,
     /** Whether a pet lives there, so simulated people walk around it. */
     lives: (x: number, z: number, r: number) => all.some((o) => o.at && Math.hypot(o.home.x - x, o.home.z - z) < LEFT + r),
     /** The ones that are drawn now, for tests and for whoever wants to know. */

@@ -162,7 +162,7 @@
   "pets.taken": "Un autre animal vit déjà là où arrivent les visiteurs.",
   "pets.start": "Là où arrivent les visiteurs",
   "pets.welcome": "{place} vous souhaite la bienvenue !",
-  "pets.lines": "Tu as cliqué sur moi. On est amis, maintenant.|On m'avait promis un goûter.|Ne dis à personne que je parle.|Je vis ici sans payer de loyer.|Attention, je suis un pro.|J'ai répété toute la journée. Regarde !|Enfin un public !|Je savais que tu reviendrais.|Je dirige cette ville. Personne ne le sait encore.|Pas de photos, merci. Bon, une seule.",
+  "pets.lines": "Tu as cliqué sur moi. On est amis, maintenant.|On m'avait promis un goûter.|Ne dis à personne que je parle.|Je vis ici sans payer de loyer.|Attention, je suis un pro.|J'ai répété toute la journée. Regarde !|Enfin un public !|Je savais que tu reviendrais.|Je connais tous les raccourcis d'ici.|Pas de photos, merci. Bon, une seule.",
   "pets.find": "Chercher dans vos bâtiments",
   "pets.send": "Continuer sur GitHub",
   "pets.send.text": "GitHub s'ouvre avec tout déjà rempli. Appuyez sur son bouton vert, et votre animal est ici environ 15 minutes plus tard. Pour le déplacer, revenez et choisissez à nouveau.",

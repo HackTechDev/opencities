@@ -182,7 +182,7 @@ function cat(c: Cat, time: number, t: number | null) {
 }
 
 /** Every pet: how many seconds its joke takes, and how it moves. `KINDS` in builder/pets.mjs lists the same names for the checks. */
-export const ACTS: Record<string, { long: number; high: number; /** Where its joke takes it, in meters to its left and ahead. */ walks?: [left: number, ahead: number]; act: (parts: never, time: number, t: number | null) => void }> = {
-  duck: { long: 11.4, high: 0.7, act: duck }, corgi: { long: 10.2, high: 0.72, walks: [-1.44, 0.92], act: corgi }, chick: { long: 12, high: 0.74, act: chick }, frog: { long: 11.8, high: 0.55, act: frog }, cat: { long: 12.4, high: 0.72, act: cat },
+export const ACTS: Record<string, { long: number; high: number; /** Where its joke takes it or what it throws, in meters to the side and ahead. Only jokes that go far have any. */ reaches?: [side: number, ahead: number][]; act: (parts: never, time: number, t: number | null) => void }> = {
+  duck: { long: 11.4, high: 0.7, act: duck }, corgi: { long: 10.2, high: 0.72, reaches: [[-1.44, 0.92]], act: corgi }, chick: { long: 12, high: 0.74, act: chick }, frog: { long: 11.8, high: 0.55, reaches: [[-1, 0], [1.1, 0]], act: frog }, cat: { long: 12.4, high: 0.72, act: cat },
   turtle: { long: 12.6, high: 0.52, act: turtle }, pig: { long: 14.8, high: 0.62, act: pig }, capybara: { long: LONG, high: 0.62, act: capybara },
 };

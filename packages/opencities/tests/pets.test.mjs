@@ -41,7 +41,7 @@ test("each file is light, and the same as its script makes", () => {
 
 test("every joke runs from start to end, stays close, and ends as it began", () => {
   for (const kind of KINDS) {
-    const b = petOf(petIn(fileOf(kind)), material), { long, act, walks } = ACTS[kind], most = walks ? Math.hypot(...walks) + 0.1 : 0.75, rest = [];
+    const b = petOf(petIn(fileOf(kind)), material), { long, act, reaches = [] } = ACTS[kind], most = Math.max(0.75, ...reaches.map((r) => Math.hypot(...r) + 0.1)), rest = [];
     act(b.parts, 5, null); b.mesh.updateMatrixWorld(true); const pose = b.mesh.skeleton.bones.map((o) => o.matrixWorld.clone());
     for (let t = 0; t < long; t += 1 / 30) {
       act(b.parts, 5 + t, t); b.mesh.updateMatrixWorld(true);
@@ -244,7 +244,7 @@ test("the second map of a city shows the city's pets, without the one that welco
 test("a click makes a pet talk, and then it jokes, but only for somebody within ten meters", async () => {
   const lines = ["One", "Two", "Three"], { g, walk, added } = await square([at(0, 8, "a", "cat")], { lines }), to = (x, y, z) => new THREE.Ray(new THREE.Vector3(0, 2, 0), new THREE.Vector3(x, y - 2, z).normalize());
   await walk(1); const aim = () => { const [o] = g.shown(); return to(o.x, 0.5, o.z); };
-  assert.equal(g.tap(to(10, 0.5, 10)), false, "nobody is there"); assert.equal(g.shown()[0].talks, false);
+  assert.equal(g.tap(to(10, 0.5, 10)), false, "nobody is there"); assert.ok(!g.under(to(10, 0.5, 10)) && g.under(aim()) && !g.shown()[0].talks, "looking isn't clicking"); assert.equal(g.shown()[0].talks, false);
   const before = added.length; assert.equal(g.tap(aim()), true); assert.equal(added.length, before + 1); assert.ok(g.shown()[0].talks);
   await walk(TALK - 0.3, undefined, 0, ([o]) => assert.equal(o.joke, null, "it talks first")); await walk(1.5);
   assert.ok(g.shown()[0].joke !== null && !g.shown()[0].talks); const now = added.length; assert.equal(g.tap(aim()), true); assert.equal(added.length, now, "it isn't interrupted"); g.dispose();
@@ -261,6 +261,7 @@ test("a click doesn't go through a wall, and somebody who asked for less motion 
 test("long words go into rows, also without spaces, and no row begins with a comma", () => {
   const wide = (t) => t.length * 20;
   assert.deepEqual(rowsOf("Hello!", wide, 520), ["Hello!"]); assert.deepEqual(rowsOf("I run this city. Nobody knows yet.", wide, 520), ["I run this city. Nobody", "knows yet."]);
+  const own = Intl.Segmenter; try { Intl.Segmenter = undefined; assert.deepEqual(rowsOf("I run this city. Nobody knows yet.", wide, 520), ["I run this city. Nobody", "knows yet."]); } finally { Intl.Segmenter = own; }
   for (const r of rowsOf("这座城市归我管，只是还没人知道。", wide, 140)) assert.ok(r.length <= 9 && !/^[，。]/.test(r), r);
 });
 
@@ -273,7 +274,15 @@ test("a pet stops hopping only where its joke has room, and stands on the ground
 
 test("simulated people and pets keep out of each other's way", async () => {
   const who = [{ x: 1, z: 20 }], { g, walk } = await square([at(0, 20)], { people: () => who }); let was = null, hops = 0;
-  await walk(2); assert.ok(g.lives(0.5, 20, 0.35) && !g.lives(3, 20, 0.35));
+  await walk(2); assert.ok(g.lives(0.5, 20, 0.35) && !g.lives(4, 20, 0.35));
   for (let i = 0; i < 600; i++) { await walk(0.1); const [o] = g.shown(); if (was && (o.x !== was.x || o.z !== was.z)) { hops++; if (i > 50) assert.ok(Math.hypot(o.x - 1, o.z - 20) > 0.9); } was = o; }
   assert.ok(hops > 20); g.dispose();
+});
+
+test("a frog jokes only where both of its ends have room", async () => {
+  // A wall close behind it, and a visitor beside it along the wall.
+  const wall = 9.9, { g, walk, added } = await square([at(0, 8, "a", "frog")], { fits: (x, z, radius) => z + Math.min(radius, 0.6) < wall }); let jokes = 0;
+  await walk(1, { x: 6, y: 0, z: 8 }); const body = added.find((o) => o.isSkinnedMesh);
+  for (let i = 0; i < 600; i++) { await walk(0.1, { x: 6, y: 0, z: 8 }); const [o] = g.shown(); if (o.joke === null) continue; jokes++; for (const side of [-1, 1.1]) assert.ok(o.z - side * 1.95 * Math.sin(body.rotation.y) < wall, "no end of it is in the wall"); }
+  assert.ok(jokes > 50); g.dispose();
 });
