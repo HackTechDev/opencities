@@ -1,0 +1,8 @@
+# Lessons from Warkworth
+
+- **Warkworth stands alone.** Its Wikipedia article starts "Warkworth is a town on the Northland Peninsula" and places it in the Auckland Region, which is not the city of Auckland. The map does not meet Auckland's map.
+- **The 2024 scan of northern Auckland covers the town.** Auckland's own map uses part 1 of that survey. Part 2 reaches Warkworth: [DEM](https://github.com/linz/elevation/blob/master/stac/auckland/auckland-part-2_2024/dem_1m/2193/collection.json) and [DSM](https://github.com/linz/elevation/blob/master/stac/auckland/auckland-part-2_2024/dsm_1m/2193/collection.json). The [2024-2025 aerial photos](https://github.com/linz/imagery/blob/master/stac/auckland/auckland_2024_0.075m/rgb/2193/collection.json) cover it too. Both collection pages say CC BY 4.0.
+- **The BBBike extract called Auckland stops at 36.66° south,** so it does not include Warkworth. The query service was busy, and Geofabrik did not answer. The main OpenStreetMap map service did, in small squares.
+- **The town's best-known sights sit close together.** Christ Church and the Band Rotunda are 56 m apart, so the tour uses the Court House and the former Manager's House instead of two stops on the same corner. The museum stands in Parry Kauri Park, about 1.9 km south of the Town Hall.
+- **Kauri can be taller than 45 m.** The tree reader keeps treetops up to 60 m. The scan gives positions and heights, not species.
+- **Left to do:** nearly every tree has no species. Wilson's Cement Works ruins are on OpenStreetMap as a ruin, not as a building, so they are not on the tour. Wikidata has only English names for the five landmarks, so the tour shows those English names in every language.

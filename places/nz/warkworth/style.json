@@ -1,0 +1,11 @@
+{
+  "about": "Weatherboard and brick houses in white, cream and dull red, under painted steel roofs in gray, brown and dull red, on green lots above the Mahurangi River. The aerial photo shows the real roofs. These colors are for walls the photo does not name.",
+  "walls": ["#e9e6dd", "#dcd6c8", "#f0eee8", "#c9c4b8", "#a8654e", "#b9bfc0", "#d8cdb4", "#8d6a55"],
+  "roofs": ["#a9adad", "#8b9092", "#c6c8c5"],
+  "ground": "#9c9b84",
+  "road": "#5d6063",
+  "green": "#5b7f3f",
+  "tiles": ["#5d6063", "#6d5e54", "#9c6450", "#7b7d7e", "#66786a", "#8f979a"],
+  "wild": "#55723f",
+  "glass": 0.35
+}
