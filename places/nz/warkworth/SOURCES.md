@@ -1,6 +1,7 @@
 # Sources
 
-- **Outlines, streets and names:** OpenStreetMap contributors, ODbL. https://www.openstreetmap.org/copyright
+- **Outlines, streets, names and the outlines of woods:** OpenStreetMap contributors, ODbL. https://www.openstreetmap.org/copyright
+- **Trees of the woods:** Department of Conservation, [Rodney Ecological District survey report](https://www.doc.govt.nz/globalassets/documents/science-and-technical/protected-natural-areas-programme/pnap-rodney-1992.pdf), CC BY 4.0, as [DOC's reuse terms](https://www.doc.govt.nz/footer-links/copyright/) say for Crown copyright on its website. The shares in `place.json` are estimates. The survey does not name the trees of streets and gardens.
 - **Bare ground:** [Auckland Part 2 LiDAR 1m DEM (2024)](https://github.com/linz/elevation/blob/master/stac/auckland/auckland-part-2_2024/dem_1m/2193/collection.json), CC BY 4.0. Woolpert, Regional Software Holdings Limited and Toitū Te Whenua LINZ.
 - **Roofs, trees and bridges:** [Auckland Part 2 LiDAR 1m DSM (2024)](https://github.com/linz/elevation/blob/master/stac/auckland/auckland-part-2_2024/dsm_1m/2193/collection.json), CC BY 4.0. Woolpert, Auckland Council and Toitū Te Whenua LINZ.
 - **Aerial photos:** [Auckland 0.075m Urban Aerial Photos (2024-2025)](https://github.com/linz/imagery/blob/master/stac/auckland/auckland_2024_0.075m/rgb/2193/collection.json), CC BY 4.0. Auckland Council, Aerial Surveys and Toitū Te Whenua LINZ.

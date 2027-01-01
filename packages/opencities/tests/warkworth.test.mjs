@@ -15,3 +15,18 @@ test("only Warkworth uses the northern Auckland photos, and its surveys each hav
   assert.deepEqual(warkworth.source, warkworth.trees.source);
   assert.equal(warkworth.trees.positionsOnly, true, "species come from OpenStreetMap");
 });
+
+test("Warkworth names its mapped woods from the Rodney survey, and every plant is in the catalog", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { checkWoods } = await import("../src/builder/woods.mjs");
+  const { plantOf } = await import("../src/builder/plants.mjs");
+  const place = JSON.parse(readFileSync(new URL("../../../places/nz/warkworth/place.json", import.meta.url), "utf8"));
+  assert.ok(place.woods?.length, "woods");
+  assert.deepEqual(checkWoods(place.woods), []);
+  for (const wood of place.woods) {
+    assert.ok(wood.area?.length > 2, "each mix stays inside a mapped wood");
+    assert.match(wood.source, /pnap-rodney-1992\.pdf$/);
+    for (const name of Object.keys(wood.mix)) assert.ok(plantOf(name), name);
+  }
+  assert.ok(place.sources.some((s) => s.name === "Department of Conservation" && s.license === "CC BY 4.0"));
+});
