@@ -1,127 +1,172 @@
 #!/bin/bash
-# Lets this Mac run OpenCities speed tests by itself, with pull request code kept in an account of its own.
-#   sudo bash site/scripts/mini/setup.sh rh-agent      `rh-agent` is the account that is signed in to GitHub
-# remove.sh beside it undoes all of this. Running it again installs a newer version.
-#
-# It makes:
-#   the account `ocspeed`           hidden, no password, no login, in no group but its own
-#   /Library/OpenCitiesSpeed        the programs, which only an administrator can change
-#   /etc/sudoers.d/opencities-speed lets the GitHub account start four fixed commands as `ocspeed`, and nothing as an administrator
-#   a timer                         every ten minutes, one look at whether a test waits, or the daily round of main. Only if every check passes
-# It reads nothing in the rabbithole folder and registers no GitHub runner.
+# Privileged half of worker.mjs. Never run Node, gh, downloads or browser installers as root.
 set -euo pipefail
-
-AGENT="${1:?Say which account is signed in to GitHub, such as rh-agent}"
-BOX=/Library/OpenCitiesSpeed; T=ocspeed; LABEL=dev.opencities.speed; PLIST=/Library/LaunchDaemons/$LABEL.plist
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+umask 022
+BOX=/Library/OpenCitiesSpeed; T=ocspeed; LABEL=dev.opencities.speed
+PLIST=/Library/LaunchDaemons/$LABEL.plist; RULE=/etc/sudoers.d/opencities-speed
 FROM="$(cd "$(dirname "$0")/.." && pwd)"
-[ "$(id -u)" = 0 ] || { echo "Start it with sudo."; exit 1; }
-[ "$(uname)" = Darwin ] || { echo "This is for a Mac."; exit 1; }
-[ "$AGENT" != "$T" ] && id "$AGENT" >/dev/null || { echo "No account $AGENT."; exit 1; }
-AGENT_HOME="$(dscl . -read "/Users/$AGENT" NFSHomeDirectory | sed 's/^NFSHomeDirectory: //')"
-TOOLS="$AGENT_HOME/opencities/tools"; MAIN="$AGENT_HOME/opencities/main"
-NODE=/opt/homebrew/bin/node
-for need in "$NODE" /opt/homebrew/bin/gh "$TOOLS/browsers" "$TOOLS/quiet.sh" "$MAIN/node_modules/playwright-core" "$MAIN/site/public/avatars/a.glb"; do
-  [ -e "$need" ] || { echo "Missing: $need"; exit 1; }
-done
+AGENT=${SUDO_USER:-}
+fail() { echo "$*" >&2; exit 1; }
+[[ $(uname) == Darwin && $(id -u) == 0 && $AGENT =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ && $AGENT != "$T" ]] || fail "Use worker.mjs from the operator's Mac account."
+uid=$(id -u "$AGENT")
+[[ $uid -ge 501 ]] || fail "Use a developer account."
+present() { [[ -e $1 || -L $1 ]]; }
+owned() { [[ ! -L $1 && $(stat -f %u "$1") == 0 ]] && (( (8#$(stat -f %Lp "$1") & 022) == 0 )); }
+account() {
+  local num
+  num=$(id -u "$T")
+  [[ $num -ge 420 && $num -le 480 && $(id -g "$T") == "$num" && $(id -gn "$T") == "$T" &&
+     $(dscl . -read "/Users/$T" UserShell) == "UserShell: /usr/bin/false" &&
+     $(dscl . -read "/Users/$T" NFSHomeDirectory) == "NFSHomeDirectory: $BOX/home" &&
+     $(dscl . -read "/Users/$T" IsHidden) == "IsHidden: 1" &&
+     $(dscl . -read "/Users/$T" Password) == "Password: *" ]] || fail "Unexpected test account."
+  ! dscl . -read "/Users/$T" AuthenticationAuthority >/dev/null 2>&1 || fail "Test account has login credentials."
+  # macOS supplies implicit groups. Reject explicit supplementary memberships.
+  groups=$(dscl . -search /Groups GroupMembership "$T")
+  [[ -z $groups ]] || fail "Unexpected group membership."
+}
+existing=false; standing=false
+if present "$BOX"; then
+  existing=true
+  if ! owned "$BOX" || ! owned "$RULE"; then fail "Unexpected installation paths."; fi
+  if [[ ${1:-} != rollback ]]; then owned "$BOX/start" || fail "Unexpected launcher."; fi
+  [[ -d $BOX/state && ! -L $BOX/state && $(stat -f %u "$BOX/state") == "$uid" &&
+     -d $BOX/in && ! -L $BOX/in && $(stat -f %u "$BOX/in") == "$uid" ]] || fail "Wrong operator or staging paths."
+  account
+  grep -Fxq "$AGENT ALL=($T) NOPASSWD: $BOX/start run, $BOX/start round, $BOX/start check, $BOX/start stop" "$RULE" || fail "Unexpected sudo rule."
+  if present "$PLIST"; then
+    if ! owned "$PLIST" || ! grep -Fq "<string>$BOX/fetch/mini/fetch.mjs</string>" "$PLIST"; then fail "Unrelated timer."; fi
+  fi
+  if present "$BOX/worker.json"; then
+    owned "$BOX/worker.json" || fail "Unexpected configuration."
+    if [[ -f $BOX/incumbent ]]; then standing=true; fi
+  elif [[ ${1:-} != rollback ]]; then
+    [[ -f $PLIST && -f $BOX/fetch/mini/fetch.mjs && -f $BOX/log.txt ]] || fail "Not the legacy installation."
+    standing=true
+  fi
+else
+  [[ ${1:-} == install ]] || fail "Not installed."
+  users=$(dscl . -list /Users UniqueID); groups=$(dscl . -list /Groups PrimaryGroupID)
+  if id "$T" >/dev/null 2>&1 || grep -Eq "^${T}[[:space:]]" <<<"$groups" || present "$RULE" || present "$PLIST" ||
+     launchctl print "system/$LABEL" >/dev/null 2>&1; then fail "Account, rule or timer already exists."; fi
+fi
 
-launchctl bootout "system/$LABEL" 2>/dev/null || true
+drain() {
+  touch "$BOX/offline"
+  if present "$PLIST"; then launchctl disable "system/$LABEL"; fi
+  if launchctl print "system/$LABEL" >/dev/null 2>&1; then
+    echo "Waiting for the current turn to finish."
+    while launchctl print "system/$LABEL" | grep -E '^[[:space:]]*pid = ' >/dev/null; do sleep 3; done
+    launchctl bootout "system/$LABEL"
+    while launchctl print "system/$LABEL" >/dev/null 2>&1; do sleep 1; done
+  fi
+  if pgrep -U "$T" >/dev/null; then fail "Test processes still running. Wait before changing the installation."; fi
+}
 
-echo "1. The account $T"
-if ! id "$T" >/dev/null 2>&1; then
+# shellcheck source=site/scripts/mini/release.sh
+source "$FROM/mini/release.sh"
+enable() {
+  rm -f "$BOX/offline" "$BOX/left"
+  if [[ -f $PLIST ]]; then
+    launchctl enable "system/$LABEL"
+    launchctl bootstrap system "$PLIST"
+    echo "Polling every ten minutes."
+  else echo "Standby. No timer installed."; fi
+}
+case "${1:-}" in
+  leave) touch "$BOX/left"; drain; echo "Offline. Programs and state kept."; exit ;;
+  remove)
+    [[ -f $BOX/offline ]] || fail "Leave first."
+    drain
+    rm -f "$RULE" "$PLIST"
+    rm -rf /Library/OpenCitiesSpeed
+    dscl . -delete "/Users/$T"
+    dscl . -delete "/Groups/$T"
+    exit ;;
+  rollback)
+    [[ -f $BOX/previous/complete ]] || fail "No previous installation."
+    drain
+    restore
+    if [[ -f $BOX/left ]]; then
+      if present "$PLIST"; then launchctl disable "system/$LABEL"; fi
+      echo "Restored. Still offline."
+    else enable; fi
+    exit ;;
+  install) ;;
+  *) fail "Use worker.mjs, or sudo bash setup.sh rollback." ;;
+esac
+
+dir=$2; node=$3; gh=$4
+[[ $node =~ ^/[a-zA-Z0-9_./+@-]+$ && $gh =~ ^/[a-zA-Z0-9_./+@-]+$ && -x $node && -x $gh ]] || fail "Invalid tool paths."
+if $standing; then [[ $5 == standing ]] || fail "Keep the incumbent role."
+else [[ $5 == volunteer ]] || fail "New workers can only stand by."; fi
+if $existing; then
+  [[ ! -d $BOX/previous || -f $BOX/checked ]] || fail "Roll back the failed upgrade first."
+  drain
+  save
+else
   free=""
   for n in $(seq 480 -1 420); do
-    if ! dscl . -list /Users UniqueID | awk '{print $2}' | grep -qx "$n" && ! dscl . -list /Groups PrimaryGroupID | awk '{print $2}' | grep -qx "$n"; then free=$n; break; fi
+    if ! awk '{print $2}' <<<"$users
+$groups" | grep -qx "$n"; then free=$n; break; fi
   done
-  [ -n "$free" ] || { echo "No free number for the account."; exit 1; }
+  [[ -n $free ]] || fail "No free account number."
   dscl . -create "/Groups/$T"
   dscl . -create "/Groups/$T" PrimaryGroupID "$free"
   dscl . -create "/Users/$T"
   dscl . -create "/Users/$T" UniqueID "$free"
-  dscl . -create "/Users/$T" PrimaryGroupID "$free" # Not `staff`, which may read other people's home folders
+  dscl . -create "/Users/$T" PrimaryGroupID "$free"
   dscl . -create "/Users/$T" UserShell /usr/bin/false
   dscl . -create "/Users/$T" RealName "OpenCities speed tests"
   dscl . -create "/Users/$T" NFSHomeDirectory "$BOX/home"
   dscl . -create "/Users/$T" Password "*"
   dscl . -create "/Users/$T" IsHidden 1
+  account
+  mkdir "$BOX"
+  install -d -m 0755 -o "$AGENT" -g wheel "$BOX/in"
+  install -d -m 0700 -o "$AGENT" -g wheel "$BOX/state"
+  install -d -m 0700 -o "$T" -g "$T" "$BOX/home" "$BOX/home/tmp"
+  echo "$AGENT ALL=($T) NOPASSWD: $BOX/start run, $BOX/start round, $BOX/start check, $BOX/start stop" > "$BOX/rule"
+  visudo -cqf "$BOX/rule"
+  install -m 0440 -o root -g wheel "$BOX/rule" "$RULE"
+  rm "$BOX/rule"
 fi
 
-echo "2. The programs in $BOX"
-# A test that still runs, because its files go, and its alarm, which would otherwise stop a later one
-pkill -KILL -U "$T" 2>/dev/null || true
-pkill -KILL -f "exec /usr/bin/sudo -n -u $T $BOX/start stop" 2>/dev/null || true
-rm -rf "$BOX"
-mkdir -p "$BOX/fetch/mini" "$BOX/node_modules"
-install -m 0644 "$FROM/mini/fetch.mjs" "$BOX/fetch/mini/"
-install -m 0644 "$FROM/speed-result.mjs" "$FROM/frame-stats.mjs" "$BOX/fetch/"
-install -m 0644 "$FROM/mini/check.mjs" "$BOX/"
-cp -R "$MAIN/node_modules/playwright-core" "$BOX/node_modules/"
-cp -R "$TOOLS/browsers" "$BOX/browsers"
-cp -R "$MAIN/site/public/avatars" "$BOX/avatars"
-cat > "$BOX/start" <<EOF
-#!/bin/sh
-# The only commands that $AGENT may start as $T.
-clean() { cd $BOX/home && exec /usr/bin/env -i PATH=/opt/homebrew/bin:/usr/bin:/bin HOME=$BOX/home TMPDIR=$BOX/home/tmp PLAYWRIGHT_BROWSERS_PATH=$BOX/browsers $NODE "\$@"; }
-case "\$1" in
-  run) clean $BOX/in/site/scripts/mini/run.mjs ;;
-  round) clean $BOX/in/site/scripts/mini/run.mjs round ;;
-  check) clean $BOX/check.mjs ;;
-  stop) exec /usr/bin/pkill -KILL -U $T ;;
-  *) exit 2 ;;
-esac
-EOF
-chown -R root:wheel "$BOX"
-chmod -R go-w,a+rX "$BOX"
-chmod 0755 "$BOX/start"
-install -d -m 0755 -o "$AGENT" -g wheel "$BOX/in"
-install -d -m 0700 -o "$AGENT" -g wheel "$BOX/state"
-install -d -m 0700 -o "$T" -g "$T" "$BOX/home" "$BOX/home/tmp"
-
-echo "3. What $AGENT may start"
-rule="$(mktemp)"
-echo "$AGENT ALL=($T) NOPASSWD: $BOX/start run, $BOX/start round, $BOX/start check, $BOX/start stop" > "$rule"
-visudo -cqf "$rule"
-install -m 0440 -o root -g wheel "$rule" /etc/sudoers.d/opencities-speed
-rm "$rule"
-
-# The sign-in is in a keychain that is only open in the account's own session. `UserName` starts a program outside of it, and `asuser` inside.
-# An administrator opens the log that way, so it isn't in a folder that the account can change.
-timer() { # The argument for fetch.mjs or nothing, whether it starts at once, and the seconds between two starts
-  cat > "$PLIST" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>$LABEL</string>
-  <key>ProgramArguments</key><array>
-    <string>/bin/launchctl</string><string>asuser</string><string>$(id -u "$AGENT")</string>
-    <string>/usr/bin/sudo</string><string>-H</string><string>-u</string><string>$AGENT</string>
-    <string>/usr/bin/env</string><string>PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
-    <string>$NODE</string><string>$BOX/fetch/mini/fetch.mjs</string>${1:+<string>$1</string>}
-  </array>
-  <key>StandardOutPath</key><string>$BOX/log.txt</string>
-  <key>StandardErrorPath</key><string>$BOX/log.txt</string>
-  <key>RunAtLoad</key><$2/>
-  <key>StartInterval</key><integer>$3</integer>
-</dict></plist>
-EOF
-}
-echo "4. Checks, started the way the timer will start it"
-timer --check true 86400
-chmod 0644 "$PLIST"
-launchctl bootstrap system "$PLIST"
-for _ in $(seq 60); do
-  sleep 2
-  grep -q "lock and quiet check" "$BOX/log.txt" 2>/dev/null && break
+install -m 0755 "$FROM/mini/start.sh" "$BOX/start"
+home=$(dscl . -read "/Users/$AGENT" NFSHomeDirectory)
+printf %s "${home#NFSHomeDirectory: }" > "$BOX/operator-home"
+install -m 0755 "$node" "$BOX/node"
+install -m 0644 "$dir/worker.json" "$FROM/mini/check.mjs" "$FROM/mini/quiet.sh" "$BOX/"
+mkdir -p "$BOX/fetch/mini"
+install -m 0644 "$FROM/mini/"{fetch,run,power}.mjs "$BOX/fetch/mini/"
+install -m 0644 "$FROM/"{speed-result,frame-stats,frames,frame-sandbox,new-shaders}.mjs "$BOX/fetch/"
+for file in browsers node_modules avatars; do
+  [[ -d $dir/$file && ! -L $dir/$file ]] || fail "Missing $file."
+  cp -R -P "$dir/$file" "$BOX/"
+  chown -R -P root:wheel "$BOX/$file"
+  chmod -R -P go-w,a+rX "$BOX/$file"
 done
-launchctl bootout "system/$LABEL" 2>/dev/null || true
-cat "$BOX/log.txt" 2>/dev/null || true
-if grep -q FAIL "$BOX/log.txt" || ! grep -q "ok   the other tests' lock and quiet check" "$BOX/log.txt"; then
-  rm "$PLIST"
-  echo; echo "Something above failed, so the timer stays off. Nothing will run by itself."
-  exit 1
-fi
+if $standing; then touch "$BOX/incumbent"; fi
 
-echo "5. The timer"
-timer "" false 600
-for _ in $(seq 20); do launchctl print "system/$LABEL" >/dev/null 2>&1 || break; sleep 0.5; done # It refuses a second one until the first is gone
-launchctl bootstrap system "$PLIST"
-echo; echo "Done. It looks every ten minutes. Its log is $BOX/log.txt, and remove.sh takes everything away again."
+timer() {
+  /bin/bash "$FROM/mini/timer.sh" "$AGENT" "$uid" "$gh" "$2" > "$1"
+  plutil -lint "$1"
+}
+# The one-shot check isn't in LaunchDaemons and cannot poll, even after a reboot.
+probe=$BOX/check.plist
+timer "$probe" check
+launchctl enable "system/$LABEL"
+launchctl bootstrap system "$probe"
+for _ in $(seq 90); do
+  sleep 2
+  result=$(launchctl print "system/$LABEL" | awk '/last exit code = [0-9]+$/{print $NF}')
+  [[ -z $result ]] || break
+done
+launchctl bootout "system/$LABEL"
+while launchctl print "system/$LABEL" >/dev/null 2>&1; do sleep 1; done
+rm "$probe"
+[[ $result == 0 ]] || fail "Check failed. See $BOX/log.txt. Polling is off."
+touch "$BOX/checked"
+if $standing; then timer "$BOX/timer" poll; mv "$BOX/timer" "$PLIST"; fi
+enable

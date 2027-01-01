@@ -113,6 +113,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run back -- 31 note.md` | For maintainers and their agents: send a pull request back to its author with that note. It asks for changes and adds the label `waiting-on-contributor`, so it leaves the approvals queue until they push or answer. Never only write a comment |
 | `npm run thank -- 31 32` | For whoever merged by hand: thank the contributors, with links to their work and their certificates. `npm run finish` does it by itself. `--show` only prints the words |
 | `npm run reports` | For maintainers: read what visitors reported as wrong, building by building. See [docs/reports.md](docs/reports.md) |
+| `node site/scripts/mini/worker.mjs preflight` | Repository writers: [lend this Mac for speed tests](.agents/skills/speed-worker/SKILL.md). New Macs stand by. Leave before you sleep. |
 | `npm run check` | Check every place. Add `-- places/us/chicago` for one |
 | `npm test` | Run the tests |
 
