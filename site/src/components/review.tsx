@@ -8,10 +8,10 @@ import { Because, Confirm, decide, First, Ids, MAIN, Name, SECOND, UndoIt, type 
 import { Swipe } from "@/components/swipe";
 import { T, useText } from "@/components/text";
 import { Count, NotSent, NotUndone, Toast } from "@/components/toast";
-import { alone, undo } from "@/lib/ask";
+import { alone, ask as request, undo } from "@/lib/ask";
 import { REPO } from "@/lib/brand";
-import { aged, doesOf, goOf, isSent, saidOf, withoutGo, type Answer, type No } from "@/lib/decide";
-import { answers, approvedBefore, barred, cardKeyOf, clashes, backOf, copied, frontOf, glanceOf, keptOf, optionsOf, PLAIN, pointsOf, refreshed, restore, SECTIONS, shaOf, withPoint, type Choice, type Item, type Review } from "@/lib/decisions";
+import { aged, doesOf, doneGo, goOf, isSent, saidOf, withoutGo, type Answer, type No, type Outcome, type Release } from "@/lib/decide";
+import { answers, approvedBefore, barred, canRelease, cardKeyOf, clashes, backOf, copied, frontOf, glanceOf, keptOf, optionsOf, PLAIN, pointsOf, refreshed, restore, SECTIONS, shaOf, withPoint, type Choice, type Item, type Review } from "@/lib/decisions";
 import { addressIn, type Key } from "@/lib/language";
 import { GITHUB } from "@/lib/logos";
 import { isGone, type Merged, type Tab, TABS } from "@/lib/queue";
@@ -24,6 +24,64 @@ import { againTab, placeOf, type Trains } from "@/lib/trains";
 // The whole list is `ph-no-capture`, and analytics.ts doesn't start on this page at all.
 
 const KEY = "opencities.decisions", WHO = "opencities.decisions.who", OLD = "opencities.decisions.answered";
+
+function Holds({ items, b, me, since, again }: { items: Item[]; b: Review; me: string | null; since: string; again: () => void }) {
+  const { t, language } = useText(), [busy, setBusy] = useState(0), [result, setResult] = useState<{ n: number; sha: string; out: Outcome } | null>(null);
+  const held = items.filter((i) => i.state === "hold");
+  async function lift(i: Item, approve: boolean) {
+    if (!i.hold || busy) return;
+    const choice = approve ? goOf(i) : "Go";
+    if (!choice) return;
+    const n = i.number, sha = i.head, decision = { number: n, head: sha, sha, read: b.at, main: b.queue.tip ?? "", card: cardKeyOf(i), choice, note: "" };
+    const note = i.record?.event === i.hold.id ? i.record : null;
+    const release: Release = { decision, approve, event: i.hold.id, record: note?.key ?? "", confirmed: false };
+    const send = async (): Promise<Outcome> => {
+      const r = await request({ release });
+      if (r?.ok) return r.json();
+      return { released: r?.status === 401 || !release.confirmed ? false : null, blocked: { why: r?.status === 401 ? "signin" : "look" } };
+    };
+    setBusy(n);
+    setResult(null);
+    try {
+      const check = await send();
+      if (check.blocked) return setResult({ n, sha, out: check });
+      const action = t(approve ? "dev.hold.approve" : "dev.hold.release");
+      const first = approve && i.card?.first ? `\n${t("dev.decisions.first")} ${i.card.first}` : "";
+      const details = [note?.reason || t("dev.hold.none"), note?.owner && `${t("dev.hold.owner")} ${note.owner}`, note?.condition && `${t("dev.hold.when")} ${note.condition}`].filter(Boolean).join("\n");
+      if (!window.confirm(`${action} #${n} · ${i.head}\n${i.title}\n${details}\n${approve ? decision.choice : ""}${first}\n${t("dev.hold.warn")}\n${t("dev.submit.public", { who: `@${me}` })}`)) return;
+      release.confirmed = true;
+      setResult({ n, sha, out: await alone(send) });
+    } catch {
+      setResult({ n, sha, out: { released: null } });
+    } finally { setBusy(0); again(); }
+  }
+  const out = result?.out, a = out?.approval;
+  return (
+    <section className="rounded-xl border border-line bg-surface px-4 py-3 text-base">
+      <h2 className="font-semibold">{t("dev.state.hold")} · {number(language, held.length)}{b.cut && "+"}</h2>
+      {held.map((i) => {
+        const h = i.hold, note = h && i.record?.event === h.id ? i.record : null;
+        const can = canRelease(i, me, b.full);
+        return <div key={i.number} className="mt-3 grid gap-1 border-t border-line pt-3">
+          <p><Pull n={i.number} /> <bdi>{i.title}</bdi> · {h?.by ? user(h.by) : "?"} · {h ? <time dateTime={h.at} title={h.at}>{ago(language, h.at, since)}</time> : "?"} {h && Date.parse(since) - Date.parse(h.at) > 86_400_000 && <strong className="text-unsure">{t("dev.hold.old")}</strong>}</p>
+          <p dir="auto">{note?.reason || t("dev.hold.none")}</p>
+          {note?.owner && <p>{t("dev.hold.owner")} <bdi>{note.owner}</bdi></p>}
+          {note?.condition && <p>{t("dev.hold.when")} <bdi>{note.condition}</bdi></p>}
+          {i.cleared ? <div>{t("dev.hold.marked")} {can && <UndoIt u={{ number: i.number, sha: i.head, what: "back" }} done={again} />}</div>
+            : !h ? <p>{t("dev.cannot.look")}</p> : can && <div className="flex flex-wrap gap-2">
+              <button type="button" className={SECOND} disabled={!!busy} onClick={() => void lift(i, false)}>{t("dev.hold.release")}</button>
+              {b.queue.tip && goOf(i) && !barred({ ...i, state: "reviewer" }, me, b.full) && <button type="button" className={SECOND} disabled={!!busy} onClick={() => void lift(i, true)}>{t("dev.hold.approve")}</button>}
+            </div>}
+        </div>;
+      })}
+      <p role="status">{busy ? `#${busy} · ${t("dev.submit.checking")}` : result && out && <>#{result.n} · {out.released === null ? t("dev.hold.unknown") : <>
+        {out.released && t("dev.hold.done")} {out.blocked === "marked" ? t("dev.hold.marked") : out.blocked && <Because no={out.blocked} />}
+        {a && ("why" in a ? <Because no={a} /> : t(a.ok === "train" ? "dev.toast.approved" : "dev.submit.taken"))}
+        {a && (("ok" in a && a.ok === "train") || ("why" in a && a.why === "still")) && <UndoIt key={result.sha} u={{ number: a.number, sha: result.sha, what: "back" }} done={again} />}
+      </>}</>}</p>
+    </section>
+  );
+}
 const CHIP = "rounded-md border border-line px-1.5 py-0.5 font-mono text-xs uppercase tracking-wide text-muted", PILL = "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-base font-medium text-ink no-underline aria-[current=true]:border-ink aria-[current=true]:bg-ink aria-[current=true]:text-page";
 const WORD: Record<(typeof PLAIN)[number], Key> = { "Go": "dev.decisions.choice.go", "Not yet": "dev.decisions.choice.notyet", "No": "dev.decisions.choice.no" };
 const read = <V,>(key: string, or: V): V => { try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? or; } catch { return or; } };
@@ -182,7 +240,7 @@ function Says({ i }: { i: Item }) {
   return <><span className={`justify-self-start ${CHIP}`} dir="auto">{card?.kind || t(`dev.kind.${i.kind}`)}</span><p dir="auto">{card ? <Ids says={card.summary} /> : t("dev.decisions.nocard")}</p>{card?.risk && <p className="text-lg"><b>{t("dev.decisions.risk")}</b> <span dir="auto"><Ids says={card.risk} /></span></p>}</>;
 }
 type One = Rulable & { i: RuleItem; at: string; c: Choice | undefined; set: (c: Choice) => void; writes: boolean };
-const VOICE = { pass: "good", unsure: "unsure", fail: "bad", reading: "go", none: "off" } as const;
+const VOICE = { pass: "good", unsure: "unsure", fail: "bad", reading: "go", none: "off", unread: "off" } as const;
 /** What is in question or what changes, or else why a person is asked. */
 const Line = ({ i, now }: { i: RuleItem; now: RulesNow | null }) => { const says = i.section === "answered" || i.section === "again" ? "" : glanceOf(i); return says ? <span dir="auto">{says}</span> : <Asks i={i} now={now} />; };
 const Voice = ({ i }: { i: Item }) => { const { t } = useText(); return <span className="text-ink"><Spot tone={VOICE[i.claude]} /> {t("dev.claude")} {t(`dev.claude.${i.claude}`)}</span>; };
@@ -259,7 +317,7 @@ const NEW = 90_000;
 export function ReviewQueue({ b, first }: { b: Review; first: Trains | null }) {
   const { t, count, language } = useText(), { live, down, again } = useLive(b.queue.at, b.queue.at < b.at ? b.queue.at : b.at), { trains } = useTrains(first), account = useAccount(), { now: rulesNow, off: rulesOff, set: setRule } = useRules(), may = !!account?.who?.may && !!b.queue.tip;
   const [asking, setAsking] = useState<Decided[] | null>(null), [sent, setSent] = useState<Sent[]>([]);
-  const [choices, setChoices] = useState<Record<number, Choice>>({}), [who, setWho] = useState(""), [old, setOld] = useState(false), [said, setSaid] = useState<"" | "copied" | "manual">(""), [text, setText] = useState("");
+  const [stored, setChoices] = useState<Record<number, Choice>>({}), [who, setWho] = useState(""), [old, setOld] = useState(false), [said, setSaid] = useState<"" | "copied" | "manual">(""), [text, setText] = useState("");
   const [picked, setPicked] = useState<Shown | "">("person"), [open, setOpen] = useState(0), [stay, setStay] = useState<Record<number, Tab>>({}), [toast, setToast] = useState<{ pulls: number[]; rules: string[]; undoing?: boolean } | null>(null);
   const at = live?.at ?? b.queue.at, since = useClock(at), clock = Date.parse(since);
   const [rulePicks, setRulePicks] = useState<Record<string, RulePick>>({}), [ruleSent, setRuleSent] = useState<RuleResult[]>([]), [ruleActions, setRuleActions] = useState<Record<string, RuleAction>>({}), alive = useRef(true);
@@ -285,6 +343,8 @@ export function ReviewQueue({ b, first }: { b: Review; first: Trains | null }) {
   }, [sending, undoing]);
 
   const all = useMemo(() => b.items.filter((i) => !isGone(live, i.number, b.queue.at)).map((i) => againTab(rulesTab(refreshed(i, live?.pulls[i.number]), rulesNow, Date.parse(live?.at ?? b.queue.at)), trains, b.queue.at)), [b.items, b.queue.at, live, rulesNow, trains]);
+  // A Go for a commit that is cleared already is done, so it neither brings that pull request back to Needs a person nor is sent again. It stays kept, because the list can be minutes old: once the pull request needs a person again, its Go is back.
+  const choices = useMemo(() => Object.fromEntries(Object.entries(stored).filter(([n]) => { const i = all.find((x) => x.number === +n); return !i || !doneGo(stored[+n], i); })) as Record<number, Choice>, [stored, all]);
   // One that is being sent, or was a moment ago, is in the merge queue and not a question again.
   const items = useMemo(() => all.filter((i) => {
     const s = sent.find((x) => x.said.number === i.number), a = s?.answer;
@@ -470,6 +530,7 @@ export function ReviewQueue({ b, first }: { b: Review; first: Trains | null }) {
       <nav aria-label={t("dev.approvals-queue")} className="flex flex-wrap gap-2">
         {SHOWN.map((x) => <a key={x} href={`#${x}`} aria-current={x === tab} className={PILL} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); history.pushState(null, "", `#${x}`); show(x); }}>{t(`dev.tab.${x}`)} <b className="font-normal opacity-70">{number(language, counts[x])}</b></a>)}
       </nav>
+      <Holds items={all} b={b} me={me} since={since} again={again} />
       {swiping ? <Swipe {...swipes} close={stop}
         send={main === "submit" ? <button type="button" className={`min-h-14 w-full text-lg ${MAIN}`} disabled={!ready || sending || undoing} onClick={() => { stop(); ask(); }}>{count("dev.submit", ready)}</button> : main === "signin" ? <SignIn className={`flex min-h-14 items-center justify-center text-lg no-underline ${MAIN}`}>{t("dev.submit.signin")}</SignIn> : null} />
         : wide && tab === "person" && deck.length > 0 && (

@@ -4,7 +4,10 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { recordsOf } from "../src/builder/years-file.mjs";
 import { DRAWN, houseFronts, MOST } from "../src/engine/house-fronts.ts";
+import { queenslander } from "../src/engine/fronts/queenslander.ts";
 import { HOUSES, styleHouses } from "../src/engine/houses.ts";
+import { FACADE } from "../src/engine/shaders.ts";
+import { ROOF } from "../src/engine/parts.ts";
 import { checkHouses } from "../src/houses.mjs";
 
 const CENTER = [40, -74], SOURCE = { source: "https://example.org/houses", checked: "2026-12-30" };
@@ -105,6 +108,68 @@ test("a height that goes to the ridge leaves the house as tall as it was measure
   assert.ok(part[3] > 0 && part[0] - part[3] >= 2 * 3.6 - 1);
 });
 
+test("a Queenslander that is nearly square gets a roof with one point, and a longer one a gable", () => {
+  const house = (deep) => ({ buildings: [["w1", 13, 0, 0, 24, 0, 24, deep, 0, deep]], parts: [], roads: [[8, -100, -20, 200, -20]] });
+  assert.equal(dress("queenslander", house(26)).whole[0][2], ROOF.point);
+  assert.equal(dress("queenslander", house(48)).whole[0][2], ROOF.gable);
+  // Every other style keeps its gable.
+  assert.equal(dress("craftsman", house(26)).whole[0][2], ROOF.gable);
+});
+
+test("a block of joined small houses gets no Queenslander's door and stairs", () => {
+  const data = { ...row(13), joinedFrom: 5 }; data.buildings.forEach((b, i) => { if (i > 4) b[0] = 0; });
+  const doors = (style) => { const { marks, taken } = styleHouses(data, CENTER, { rules: [{ style, ...SOURCE }] }, data.buildings.map((_, i) => i)); return [taken.size, [...marks.values()].flatMap(([, m]) => m).filter((m) => m[2] >= 0).length]; };
+  // All get the timber walls and the roof, and only the five with an outline of their own a door.
+  assert.deepEqual(doors("queenslander"), [data.buildings.length, 5]);
+  // The older styles keep theirs.
+  assert.deepEqual(doors("brownstone"), [8, 8]);
+});
+
+test("only a joined block can use the larger Queenslander footprint", () => {
+  const building = (x) => [0, 13, x, 0, x + 50, 0, x + 50, 40, x, 40];
+  const data = { buildings: [building(0), building(54)], roads: [[8, -100, -20, 200, -20]], parts: [], joinedFrom: 2 };
+  const rules = [{ style: "queenslander", size: [60, 720], ...SOURCE }];
+  const styled = styleHouses(data, CENTER, { rules }, [0, 2]);
+  assert.deepEqual([...styled.taken], [1]);
+  assert.equal(marksOf(styled, "queenslander")[0][2], -1);
+  assert.equal(dress("craftsman", data).taken.size, 2);
+});
+
+test("a Queenslander close to the road has no veranda, and one with a garden does", () => {
+  const farthest = (gap, wide = 6) => {
+    const south = -2 * gap - 16, data = row(13), buildings = data.buildings.map((b, i) => b.map((v, k) => (k > 1 && k % 2 === 0 ? i * wide * 2 + (v - i * 12) * (wide / 6) : v)));
+    const styled = dress("queenslander", { ...data, buildings, roads: [[16, -100, south, 200, south]] }), h = {};
+    for (const [n, m] of styled.marks.values()) (h[n] ??= []).push(...m);
+    let out = 0;
+    for (const g of houseFronts([{ b: [], p: [...styled.whole, ...styled.split], t: [], h }], () => 0, 25, 10, true, true)) if (g?.attributes) { const at = g.attributes.position.array; for (let i = 2; i < at.length; i += 3) out = Math.max(out, at[i]); }
+    return out;
+  };
+  // South is +z, and the front wall is at 0.
+  assert.ok(farthest(0) < 0.75 && farthest(1) < 0.75);
+  assert.ok(farthest(1.3) < 1.3 + 0.01);
+  assert.ok(farthest(6) > 2.4);
+  // A wide house can have a room that stands forward, with a hood over its window. It needs more ground than a veranda.
+  for (const gap of [1.2, 1.3, 1.5]) assert.ok(farthest(gap, 8) < gap + 0.01, `${farthest(gap, 8)} m in front of a gap of ${gap} m`);
+  assert.ok(farthest(6, 8) > 2.4);
+});
+
+test("a high Queenslander opens a railing bay only where stairs reach the garden", () => {
+  const porch = (gap, fine) => {
+    const boxes = [], noop = () => {};
+    const k = { box: (...b) => boxes.push(b), glass: noop, panel: noop, window: noop, strip: noop, quad: noop, free: () => false };
+    queenslander({ k, len: 8, eaves: 6.2, wall: [1, 1, 1], roof: [1, 1, 1], front: true, gap, fine, roll: () => 0.9 });
+    const rails = boxes.filter((b) => Math.abs(b[2] - 3.58) < 0.001);
+    const steps = boxes.filter((b) => Math.abs(b[3] - b[2] - 0.05) < 0.001);
+    assert.ok(steps.every((b) => b[5] < gap));
+    return [rails.length, steps.length > 0];
+  };
+  for (const fine of [true, false]) {
+    assert.deepEqual(porch(2.2, fine), [4, false]);
+    assert.deepEqual(porch(3, fine), [3, true]);
+    assert.deepEqual(porch(7, fine), [3, true]);
+  }
+});
+
 test("fronts have real corners and stay within the limit of triangles", () => {
   for (const name of DRAWN) for (const walking of [true, false]) {
     const styled = dress(name, row(18)), h = {};
@@ -119,6 +184,47 @@ test("fronts have real corners and stay within the limit of triangles", () => {
     assert.ok(triangles > 0, `${name} draws something`);
     assert.ok(triangles <= MOST.small, name);
   }
+});
+
+test("tall Georgian fronts on Beacon Hill and in Dublin have five finite rows of windows", () => {
+  const boston = [40, 0, 0, 0, 0, 4, "", "", 116077, "w405903337", 1869, 123, 1853, 121, 1859, 94, 1876, 96];
+  const dublin = [38, 0, 0, 0, 0, 4, "", "", 106491, "w249785476", 2791, -2196, 2788, -2199, 2796, -2209, 2816, -2192, 2808, -2183];
+  // Dublin's slope lifts the eaves above the six-storey threshold.
+  const heights = new Map([[1395.5, 10.63], [1394, 10.46], [1398, 10.25], [1408, 11.28], [1404, 11.55]]);
+  const rows = [{ b: [], p: [boston, dublin], t: [], h: { georgian: [[116077, 0, 2, 5, 145, 0, 0], [106491, 0, 3, 11, 27, 0, 0]] } }];
+  for (const part of [boston, dublin]) for (const small of [true, false]) {
+    const heads = new Set();
+    for (const g of houseFronts(rows, (x) => heights.get(x) ?? 0, part[10] / 2, -part[11] / 2, true, small)) {
+      if (!g) continue;
+      const { position, aTurn, aLow } = g.attributes;
+      assert.ok(position.array.every(Number.isFinite));
+      // Each pane carries its head height in aLow, shared by windows on the same floor.
+      for (let i = 0; i < position.count; i++) if (aTurn.array[4 * i + 3] === FACADE.glass) heads.add(aLow.getY(i));
+    }
+    assert.equal(heads.size, 5, part[9]);
+  }
+});
+
+test("an invalid front leaves its neighbors intact and warns once per style", (t) => {
+  const warning = t.mock.method(console, "warn", () => {});
+  const styled = dress("georgian"), marks = marksOf(styled, "georgian");
+  const draw = (m, ground) => [...houseFronts([{ b: [], p: styled.whole, t: [], h: { georgian: m } }], ground, 12, 0, true, false)].filter(Boolean);
+  const expected = draw(marks.slice(1), () => 0);
+  assert.ok(expected.length);
+  for (const height of [1e40, NaN]) {
+    const actual = draw(marks, (x) => x < 1 ? height : 0);
+    assert.deepEqual(actual.map((g) => g.attributes.position.array), expected.map((g) => g.attributes.position.array));
+    assert.deepEqual(actual.map((g) => g.index.array), expected.map((g) => g.index.array));
+  }
+  assert.equal(warning.mock.callCount(), 1);
+  assert.match(warning.mock.calls[0].arguments[0], /georgian.*non-finite/i);
+  // A bad second endpoint reaches the checkpoint with a finite footing and eaves.
+  const brownstones = dress("brownstone");
+  brownstones.whole[0][12] = NaN;
+  const rows = [{ b: [], p: brownstones.whole, t: [], h: { brownstone: marksOf(brownstones, "brownstone").slice(0, 1) } }];
+  for (let i = 0; i < 2; i++) assert.equal([...houseFronts(rows, () => 0, 0, 0, true, false)].filter(Boolean).length, 0);
+  assert.equal(warning.mock.callCount(), 2);
+  assert.match(warning.mock.calls[1].arguments[0], /brownstone.*non-finite/i);
 });
 
 test("upright pieces count as wall, so lamps light them and snow stays off", () => {

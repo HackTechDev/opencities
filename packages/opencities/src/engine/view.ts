@@ -11,20 +11,21 @@ import { sceneryPlan } from "./scenery-plan.ts";
 import { demandFor, prepareDemand } from "./demand.ts";
 import { stream, type Mounted } from "./tiles.ts";
 import { zeroOf } from "./sea.mjs";
-import { squaresFrom, unpack } from "./pack.ts";
+import { baseOf, squaresFrom, unpack } from "./pack.ts";
 import { eyeOf, fovFor, homeOf } from "./opening.ts";
 import { boxesOf } from "./own-lines.ts";
 import { bringIn, cut, listed, turnOf, type Rows, type Spot, type Squares } from "./squares.ts";
 import { type Framed, framedOn } from "./summit.ts";
 import type { Part } from "./parts.ts";
-import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight, sightAt } from "./data.ts";
+import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight, sightAt, useOf } from "./data.ts";
 import { readFacts } from "./facts.ts";
 import { HOURS, type Time } from "./light.ts";
 import { hourAt, moonAt, moved, nameOf, nightAt, type Sun, sunAt } from "./sun.ts";
 import { GROVE, type Grove, grovesOf, type Moment, noticed, thickest } from "./season.ts";
-import { CHERRY, JACARANDA, KANZAN } from "./tree-shapes.mjs";
+import { CHERRY, IPE, JACARANDA, KANZAN } from "./tree-shapes.mjs";
+import type { SpottedKind } from "./spotted.ts";
 import { apart, beside, blocksOf, holds, only, pick, seenOf, shell, type Solid, solidsOf, wallsInSteps } from "./pick.ts";
-import { awaited, caughtUp, drawing, prepare as prepareFor, taking } from "./prepare.ts";
+import { awaited, caughtUp, drawing, prepare as prepareFor, shown, taking } from "./prepare.ts";
 import { type Car, drivesLeft } from "./traffic.ts";
 import { tilesOf } from "./house-roofs.ts";
 import { lookOf } from "./styles.ts";
@@ -35,6 +36,7 @@ import type { FenceFile } from "./explore/fences.ts";
 import type { GardenFile } from "./explore/garden.ts";
 import type { StairFile } from "./explore/stairs.ts";
 import type { BoxFile } from "./explore/postboxes.ts";
+import type { PowerFile } from "./explore/power.ts";
 import type { Shop, ShopCard, ShopFile } from "./explore/shops.ts";
 import type { Interior } from "./interior.ts";
 import type { RoomFile } from "./room.ts";
@@ -42,12 +44,15 @@ import type { FurnitureFile } from "./explore/furniture.ts";
 import type { SignFile } from "./explore/street-signs.ts";
 import { type NamedStreet, onSigns } from "./named-streets.ts";
 import type { SmallMap } from "./explore/map.ts";
+import type { landingsOf, ringOn, Spot as Touchdown } from "./explore/landing.ts";
 import type { wear } from "./explore/vr.ts";
 import { highestOf } from "./hills.ts";
 import { besides, type Neighbor } from "./beside.ts";
 
 /** Someone who roams, as others see them: a spot on Earth in degrees, meters above the sea, and which way they face. */
 export type Presence = { lat: number; lon: number; y: number; turn: number; /** Off the ground. */ air: boolean; /** Held up, instead of falling. */ hover: boolean; way: Seen; coat: PaintName };
+/** A spot on the map that someone was shown before they land there. `street` says that they come down beside the nearest street. */
+export type Drop = { at: [lat: number, lon: number]; street?: boolean };
 /** How near someone roaming must come for a stop of the tour to count, in meters: from a building's walls, or from the spot itself in a park. */
 const THERE = { building: 150, peak: 900, fall: 400, camp: 400, icefall: 700 };
 
@@ -92,6 +97,8 @@ export type Options = {
   /** Whether the requested building detail needs a retry. */
   onTileError?: (failed: boolean) => void;
 };
+/** What is at a spot that someone pointed at. `place` is the city it belongs to, which can be the one next door. */
+export type Spotted = { kind: SpottedKind; place: string; at: [lat: number, lon: number]; id?: string; name?: string };
 export type CityView = Awaited<ReturnType<typeof start>>;
 type Pose = { angle: number; rise: number; distance: number; at: [lat: number, lon: number] };
 export type Gaze = { cam: Pose; goal: Pose; lift: number; /** The building it is going to on the next map, by its map id. */ elsewhere?: string | null };
@@ -208,6 +215,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   void editsHere.catch(() => {});
   void prefetched?.catch(() => {});
   const place = await placeAsked, files = place.files ?? folder, tiles = tilesOf(lookOf(place));
+  let power: Promise<PowerFile> | undefined;
+  const loadPower = () => power ??= get<PowerFile>("power.json").catch((error) => { power = undefined; throw error; });
   const sightsHere = place.kind === "park" ? get<{ sights: Record<string, Sight> }>("sights.json", { sights: {} }).catch(() => ({ sights: {} })) : { sights: {} };
   const available = streamBuildings === false ? undefined : place.squares;
   const plan = available?.stream && !validPlan(available) ? undefined : available, within = `squares/${plan?.made}`;
@@ -228,7 +237,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const fromWhole = async (streaming = false) => {
     const [scene, edits] = await Promise.all([prefetched ?? canonical(streaming ? plan?.sceneIntegrity : undefined), allEdits(), factsLoaded()]);
     life.signal.throwIfAborted();
-    return cut(applyEdits(scene, edits, place.center), place.center, tiles, (b) => howKnown(b, facts, edits), streaming);
+    return cut(applyEdits(scene, edits, place.center), place.center, tiles, (b) => howKnown(b, facts, edits), streaming, undefined, (b) => useOf(facts[b]));
   };
   const localSquares = () => (local ??= fromWhole());
   let spare: ReturnType<typeof fromWhole> | null = null;
@@ -243,7 +252,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     early.clear();
     return all.base;
   };
-  const data = plan ? await large<SceneData>(`${within}/${plan.packed ? "base-packed" : "base"}.json`, undefined, plan.stream ? { integrity: plan.baseIntegrity } : undefined, askFirst).then(unpack).then((data) => {
+  const data = plan ? await large<SceneData>(`${within}/${baseOf(plan)}.json`, undefined, plan.stream ? { integrity: plan.baseIntegrity } : undefined, askFirst).then(unpack).then((data) => {
     if (plan.stream && (!data || data.reach !== place.reach || !["buildings", "stadiums", "roads", "green", "water", "land", "piers", "islands"].every((k) => Array.isArray(data[k as keyof SceneData])))) throw new Error("This map's base is invalid.");
     return data;
   }).catch((error) => {
@@ -321,11 +330,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (heldVersion !== mapVersion) { mapVersion = heldVersion; mapSolids = Array.from(held.values()).flatMap(residentWalls); }
     return mapSolids;
   };
+  /** The shapes of the trees that each kind of season is about. */
+  const FLOWERING = { cherry: [CHERRY, KANZAN], jacaranda: [JACARANDA], ipe: [IPE] };
   /** Where the trees that flower stand, and the list of trees that this was made from. */
   let groves: Grove[] = [], groveOf: ArrayLike<number> | null = null;
   const grown = () => {
     const trees = place.blossoms ? city.trees() : null;
-    if (trees !== groveOf) { groveOf = trees; groves = trees ? grovesOf(trees, place.blossoms!.tree === "jacaranda" ? (s) => s === JACARANDA : (s) => s === CHERRY || s === KANZAN) : []; }
+    if (trees !== groveOf) { groveOf = trees; groves = trees ? grovesOf(trees, (s) => FLOWERING[place.blossoms!.tree ?? "cherry"].includes(s)) : []; }
     return groves;
   };
   const flat = flatten(place.center), here: Rows[] = [], roofTiles:{box:Spot["box"],rows:Rows}[]=[];
@@ -361,6 +372,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const every = wallCache(here, (rows) => solidIn(rows, true));
   const walls = streaming ? mapWalls : every.read;
   let wallVersion = 0;
+  /** Where people land who are dropped on the map, and the ring that shows it. Made the first time someone is about to. */
+  let landings: ReturnType<typeof landingsOf> | null = null, ring: ReturnType<typeof ringOn> | null = null, landingTurn = 0;
   async function prepareWalls(cancelled: () => boolean) {
     if (streaming) return;
     const pause = () => (globalThis as typeof globalThis & { scheduler?: { yield?: () => Promise<void> } }).scheduler?.yield?.() ?? new Promise<void>((r) => setTimeout(r, 0));
@@ -453,6 +466,26 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     caster.setFromCamera(new THREE.Vector2(x, y), camera);
     // Buildings without a map id have nothing to tell, but they still stand in front of others.
     return pick(caster.ray, [...solids(), ...(streaming ? mapWalls() : walls())], city.ground)?.id || null;
+  };
+  /** Who wants to know what the next tap is on. Until they have it, a tap chooses nothing. */
+  let pointed: ((what: Spotted | null) => void) | null = null, spot: ReturnType<typeof import("./spotted.ts").spotter> | null = null, marker: ReturnType<typeof import("./explore/landing.ts").ringOn> | null = null;
+  const pointAt = async (x: number, y: number) => {
+    const tell = pointed, caster = new THREE.Raycaster();
+    caster.setFromCamera(new THREE.Vector2(x, y), camera);
+    const { spotter } = await import("./spotted.ts");
+    if (gone() || tell !== pointed) return;
+    spot ??= spotter({ ...data, reach: place.reach }, groundAt);
+    const got = spot(caster.ray, { solids: [...solids(), ...(streaming ? mapWalls() : walls())], trees: city.trees(), lights: person ? [] : city.lamps(), posts: person?.posts() ?? [] });
+    if (!got) return tell?.(null);
+    const streets = got.road !== undefined || got.deck !== undefined ? await roadFacts().catch(() => null) : null;
+    if (gone() || tell !== pointed) return;
+    const name = got.id ? facts[got.id]?.name : got.road !== undefined ? streets?.road(got.road)?.name : got.deck !== undefined ? streets?.deck(got.deck)?.name : undefined;
+    const { ringOn } = await import("./explore/landing.ts");
+    if (gone() || tell !== pointed) return;
+    const on = new THREE.Vector3(got.x, got.y + 0.1, got.z);
+    (marker ??= ringOn(city.scene)).show(on, Math.max(0.5, camera.position.distanceTo(on) * 0.022));
+    wake();
+    tell?.({ kind: got.kind, place: next?.owner(got.x, got.z)?.id ?? place.id, at: [place.center[0] - got.z / 111320, place.center[1] + got.x / (111320 * Math.cos((place.center[0] * Math.PI) / 180))], ...(got.id && { id: got.id }), ...(name && { name }) });
   };
   /** The side to look from: open country far below, and not much of a turn. A cliff shows its face there, and a fall its whole drop. */
   const facing = (x: number, z: number, distance: number) => {
@@ -1110,7 +1143,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     else nextFocus.set(goal.x, look.y, goal.z);
     const { ranked, warm } = demandFor(demand, camera, look, nextFocus, city.far.value * 1.25);
     if (!person && !landing && !ride) { buildingStream.update(ranked, warm); return; }
-    const who = ride ?? (person && { x: person.at.x, z: person.at.z, facing: person.facing(), speed: person.speed() });
+    const who = ride ?? (person && { x: person.at.x, z: person.at.z, facing: person.heading(), speed: person.speed() });
     const near = streetDemand(demand, who, landing);
     const always = new Set(near.map((s) => s.key));
     buildingStream.update([...near, ...ranked.filter((s) => !always.has(s.key))], warm);
@@ -1215,7 +1248,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!rails) return false;
     const car = rails.pickTrain(ray);
     if (!car || car.distance > city.far.value * 1.25 || city.behindDeck(ray, car.distance)
-      || !trainInView(ray, car.distance, obstacles(), city.ground, rails.group)) return false;
+      || !trainInView(ray, car.distance, obstacles(), city.ground, rails.group, rails.footing.cut)) return false;
     select(null, false, true);
     focusHeight = undefined;
     // Look steeply along the tracks to keep the train visible between towers on the Loop.
@@ -1267,9 +1300,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       view.style.cursor = "grab";
       // A drag never counts as a tap.
       if (walked > 8 || fingers.size || e.button) return;
+      const r = view.getBoundingClientRect();
+      if (pointed) return void pointAt(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
       const name = idUnder(e, e.pointerType === "mouse" ? 2 : 9);
       if (name) return choose(name);
-      const r = view.getBoundingClientRect(), ray = new THREE.Raycaster();
+      const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
       if (watchTrain(ray.ray)) return;
       const hit = pick(ray.ray, solids())?.id ?? null;
@@ -1327,6 +1362,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     sizes.disconnect();
     watch.disconnect();
     glow.removeFromParent();
+    ring?.remove();
     edge.removeFromParent();
     glow.geometry.dispose();
     glow.material.dispose();
@@ -1435,12 +1471,19 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     else deadline = window.setTimeout(reveal, budget);
   }
   if (next) setTimeout(() => void next.start(), initialPose ? 0 : 600);
+  /** Draws what was just added, and waits until the graphics chip is done with it. */
+  const drawn = () => shown(renderer.getContext() as WebGL2RenderingContext, wake, () => !opened || resting || !visible || !!worn || gone());
   const railways = () => Promise.all([place.rails ? get<import("./rails.ts").Rails>("rails.json") : null, place.lifts ? get<import("./gondolas.ts").Lifts>("lifts.json").catch(() => null) : null])
-    .then(([rails, lifts]) => (rails || lifts) && city.addRails(rails, lifts, place.center, breath, prepare, place.id)).then(wake, () => {});
+    .then(([rails, lifts]) => (rails || lifts) && city.addRails(rails, lifts, place.center, breath, prepare, place.id, drawn)).then(wake, () => {});
   // Tracks and trains wait until the first view is up, so they never slow it down.
-  if (place.rails || place.lifts) { void railways(); view.addEventListener("webglcontextrestored", () => void railways()); }
+  let laying: Promise<void> | undefined;
+  if (place.rails || place.lifts) {
+    laying = railways();
+    view.addEventListener("webglcontextrestored", () => { laying = railways(); });
+  }
   if (place.footpaths) void get<import("./footpaths.ts").FootpathFile>("footpaths.json").then((file) => city.addFootpaths(file, place.center, breath, prepare)).then(wake, () => {});
   if (place.piers) void get<import("./piers.ts").PierFile>("piers.json").then((file) => city.addPiers(file, place.center, breath, prepare)).then(async () => { wake(); if (place.boats) await city.addBoats(await get<import("./boats.ts").BoatFile>("boats.json"), prepare); }).then(wake, () => {});
+  if (place.ports) void get<import("./ports.ts").YardFile>("yards.json").then((file) => city.addPorts(file, prepare)).then(wake, () => {});
   // Splash pools too, with the water that moves around people's feet.
   if (place.pools) void get<import("./pools.ts").PoolFile>("pools.json").then((file) => city.addPools(file, (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; }, still, prepare)).then(wake, () => {});
   // Solar panels wait for all of the roofs that they lie on.
@@ -1456,8 +1499,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
 
   return {
     place, facts, edits, sights: parkSights,
-    /** Load all building squares. Scenery still follows the camera. */
-    complete,
+    /** Load all building squares and wait for the railway to finish staging.
+     * Building links and walking only need the squares. Scenery still follows the camera. */
+    complete: async () => { await Promise.all([complete(), laying]); },
     /**
      * What the map says about each street: its name, direction, lanes, speed limit, sidewalks and bike lanes. Null when this place doesn't have it.
      * The file is downloaded the first time someone asks, never while the place opens. A failed download can be tried again.
@@ -1518,6 +1562,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const [e, n] = flat(at), x = e / 2, z = -n / 2, wall = solids().filter((o) => !o.open && apart(o.ring, x, -z) < 8);
       chosen = tagAt(name, new THREE.Vector3(x, Math.max(city.ground(x, z) + 10, ...wall.map((o) => o.high + 6)), z), "#ffffff");
       Object.assign(goal, { x, z, distance: Math.min(goal.distance, distance) });
+      // Among towers the view looks far above the street, which would leave a spot this close below the picture.
+      const near = park ? Math.min(1, goal.distance / home.distance) : 1;
+      framed = { aloft: (chosen.at.y - level(x, z, near)) / near, distance: goal.distance };
       nudge();
     },
     /** Where a building or a sight stands, or null while the map doesn't have it. */
@@ -1554,11 +1601,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     select: (building: string | null) => select(building, true),
     /** Chooses whatever is at a spot on the screen, from -1 to 1 each way, while someone walks. It leaves them where they are. */
     tap(x: number, y: number) {
+      if (pointed) return void pointAt(x, y);
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) return choose(name);
       choose(under(x, y));
     },
+    /** Tells what each tap is on, such as a tree or a road, and marks the spot with a ring. Until it is called with null, taps choose nothing. */
+    pointOut(tell: ((what: Spotted | null) => void) | null) { pointed = tell; if (!tell) { marker?.show(null); wake(); } },
+    /** Whether someone is pointing something out right now. */
+    pointing: () => pointed !== null,
     /** Whether a building with a page is at a spot on the screen, from -1 to 1 each way. It chooses nothing. */
     has: (x: number, y: number) => under(x, y) !== null,
     /** Shows the stops of a tour as numbered pins. `seen` holds the ids already visited, and `aim` the one someone is on the way to, which shows its name. */
@@ -1664,7 +1716,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     seek(kind: Moment) {
       if (person || enteringStreet || this.special().includes(kind)) return;
       const best = kind === "christmas" ? null : thickest(grown()), lit = place.merry?.spots?.[0];
-      if (best) Object.assign(goal, { x: best.x, z: best.z, distance: 700, rise: 0.45 });
+      if (best) {
+        // Fewer trees need a closer look before anyone notices them.
+        const around = grown().reduce((sum, g) => sum + (Math.hypot(g.x - best.x, g.z - best.z) < 200 ? g.count : 0), 0);
+        Object.assign(goal, { x: best.x, z: best.z, distance: Math.min(700, Math.max(220, 65 * Math.sqrt(around))), rise: 0.45 });
+      }
       else if (kind === "christmas" && lit) { const [e, n] = flat([lit[0], lit[1]]); Object.assign(goal, { x: e / 2, z: -n / 2, distance: 900, rise: 0.45 }); }
       else return;
       nudge();
@@ -1747,6 +1803,34 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (rendererClosing) disposeRenderer();
       }
     },
+    /** Shows a ring where someone would land who is dropped at a spot in the window, and gives that spot. "middle" is where they land without choosing. Null where nobody can land. Call it without a spot to hide the ring. Nothing for it loads before the first time. */
+    async landing(to?: { x: number; y: number } | "middle"): Promise<Drop | null> {
+      const turn = ++landingTurn;
+      if (!to || person || vehicle || gone()) { ring?.show(null); wake(); return null; }
+      if (!landings || !ring) {
+        const made = await import("./explore/landing.ts");
+        if (gone()) return null;
+        landings ??= made.landingsOf({ ...data, reach: place.reach }, groundAt, (x, z) => !next?.owner(x, z));
+        ring ??= made.ringOn(city.scene);
+        void prepareWalls(gone);
+      }
+      if (person || vehicle || turn < landingTurn) return null;
+      let spot: Touchdown | null = null;
+      if (to === "middle") {
+        const own = place.walk && Math.hypot(goal.x - home.x, goal.z - home.z) < 1 ? flat(place.walk.at) : null;
+        spot = own ? landings.at(own[0] / 2, -own[1] / 2) : landings.beside(goal.x, goal.z);
+      } else {
+        const r = view.getBoundingClientRect(), x = ((to.x - r.left) / r.width) * 2 - 1, y = 1 - ((to.y - r.top) / r.height) * 2, caster = new THREE.Raycaster();
+        if (Math.abs(x) <= 1 && Math.abs(y) <= 1) {
+          caster.setFromCamera(new THREE.Vector2(x, y), camera);
+          spot = landings.under(caster.ray, [...solids(), ...(streaming ? mapWalls() : every.ready() ? walls() : [])]);
+        }
+      }
+      // About as large on the screen from any height.
+      ring.show(spot?.ring ?? null, spot ? Math.max(1.2, camera.position.distanceTo(spot.ring) * 0.022) : 1);
+      wake();
+      return spot && { at: [place.center[0] - spot.z / 111320, place.center[1] + spot.x / (111320 * Math.cos((place.center[0] * Math.PI) / 180))], ...(spot.street && { street: true }) };
+    },
     /** Hides the names and pins over the city, for photo mode on the map. */
     bare(on: boolean) { bare = on; wake(); },
     /** The next picture of the city as a JPEG, with the credit on it, or null when there is none to take. */
@@ -1754,8 +1838,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (worn || resting || !visible || gone()) return Promise.resolve(null);
       return new Promise((done) => { shot?.(null); shot = done; wake(); });
     },
-    /** Puts a person in the city, on the street nearest to a spot, to the place's own starting spot, or to the middle of the view if someone has moved it. Facing is a compass direction in degrees. With a stop of the tour, they start in the air a short flight from it. With `where`, they arrive exactly at the spot, at that height above the sea and looking that way, as someone who was invited there. Without a height they stand on the ground, and without a direction they look north. */
-    async explore(folder: string, avatar: string, at?: [lat: number, lon: number], facing = 0, stop?: Landmark, where?: { y?: number; facing?: number }) {
+    /** Puts a person in the city, on the street nearest to a spot, to the place's own starting spot, or to the middle of the view if someone has moved it. Facing is a compass direction in degrees. With a stop of the tour, they start in the air a short flight from it. With `where`, they arrive exactly at the spot, at that height above the sea and looking that way, as someone who was invited there. Without a height they stand on the ground, and without a direction they look north. With `drop`, they come down where `landing` showed the ring, and look the way the map does. */
+    async explore(folder: string, avatar: string, at?: [lat: number, lon: number], facing = 0, stop?: Landmark, where?: { y?: number; facing?: number }, drop?: Drop) {
       if (person || enteringStreet || vehicle || loadingVehicle || gone()) return null;
       stopTrain();
       const request = ++entering, cancelled = () => gone() || entering !== request;
@@ -1765,10 +1849,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (cancelled()) return null;
         await prepareWalls(cancelled)
         if(cancelled())return null
-        const own = !at && place.walk && Math.hypot(goal.x - home.x, goal.z - home.z) < 1 ? place.walk : null, start = at ?? own?.at, spot = start && flat(start), way = own?.facing ?? facing;
+        const own = !at && !drop && place.walk && Math.hypot(goal.x - home.x, goal.z - home.z) < 1 ? place.walk : null, start = at ?? drop?.at ?? own?.at, spot = start && flat(start), way = own?.facing ?? facing;
         select(null);
+        landingTurn++; ring?.show(null);
         const high = stop && approach(stop);
-        const version = wallVersion, next = await explorer({ under: seenGround, mappedSidewalks: place.mappedSidewalks, cobbles: place.cobbles, fineGround: !!data.hills?.fine, furniture, wildlife: data, fonts: `${base}/../viewer/`, signs, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: streaming ? [] : walls(), useOf: (b) => facts[b]?.use, landmarks, prepare, street: streaming ? streetLoading : undefined, cancelled, decks: data.decks ?? [], floors: data.floors, deckPaths: data.deckPaths, green: data.green, roads: data.roads, oneWay: data.oneWay?.roads, walks: data.walks, oneWayDecks: data.oneWay?.decks, ownLines: data.ownLines ?? boxesOf(data.models), reach: place.reach, lie: data, highest: highestOf(data.hills), left: drivesLeft(place.id), urban: place.kind === "city", id: place.id, roadFacts, shops: shopsLoaded(), postboxes: place.postboxes ? (postboxes ??= get<BoxFile | null>("postboxes.json", null).catch(() => null)) : undefined, gardens: place.gardens ? (gardens ??= get<GardenFile | null>("gardens.json", null).catch(() => null)) : undefined, stairs: place.stairs ? (stairs ??= get<StairFile | null>("stairs.json", null).catch(() => null)) : undefined, mosaics: place.mosaics, fences: place.fences ? (fences ??= get<FenceFile | null>("fences.json", null).catch(() => null)) : undefined, region: place.region ?? undefined, spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, where && spot ? { x: Math.max(-place.reach, Math.min(place.reach, spot[0] / 2)), z: Math.max(-place.reach, Math.min(place.reach, -spot[1] / 2)), facing: where.facing ?? 0, exact: true, ...(where.y !== undefined && { high: where.y - zeroOf(data.hills, place) }), hold: true, beside: where.facing !== undefined } : high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
+        const version = wallVersion, next = await explorer({ under: seenGround, mappedSidewalks: place.mappedSidewalks, cobbles: place.cobbles, fineGround: !!data.hills?.fine, furniture, wildlife: data, fonts: `${base}/../viewer/`, signs, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: streaming ? [] : walls(), useOf: (b) => facts[b]?.use, landmarks, prepare, street: streaming ? streetLoading : undefined, cancelled, decks: data.decks ?? [], floors: data.floors, deckPaths: data.deckPaths, green: data.green, roads: data.roads, oneWay: data.oneWay?.roads, walks: data.walks, oneWayDecks: data.oneWay?.decks, ownLines: data.ownLines ?? boxesOf(data.models), reach: place.reach, lie: data, highest: highestOf(data.hills), left: drivesLeft(place.id), urban: place.kind === "city", id: place.id, roadFacts, shops: shopsLoaded(), postboxes: place.postboxes ? (postboxes ??= get<BoxFile | null>("postboxes.json", null).catch(() => null)) : undefined, gardens: place.gardens ? (gardens ??= get<GardenFile | null>("gardens.json", null).catch(() => null)) : undefined, stairs: place.stairs ? (stairs ??= get<StairFile | null>("stairs.json", null).catch(() => null)) : undefined, mosaics: place.mosaics, power: place.power ? loadPower : undefined, fences: place.fences ? (fences ??= get<FenceFile | null>("fences.json", null).catch(() => null)) : undefined, region: place.region ?? undefined, center: place.center, spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, where && spot ? { x: Math.max(-place.reach, Math.min(place.reach, spot[0] / 2)), z: Math.max(-place.reach, Math.min(place.reach, -spot[1] / 2)), facing: where.facing ?? 0, exact: true, ...(where.y !== undefined && { high: where.y - zeroOf(data.hills, place) }), hold: true, beside: where.facing !== undefined } : high ? { ...high, exact: true } : drop && spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: goal.angle, ...(!drop.street && { exact: true, hold: true }) } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
         if (cancelled()) { next?.leave(); return null; }
         if (!next) return null;
         person = next;
