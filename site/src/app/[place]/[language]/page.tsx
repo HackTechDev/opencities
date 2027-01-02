@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { MapPage } from "@/components/map";
 import Passport from "../../passport/page";
+import Pets from "../../pets/page";
 import { type Language, MAPS, OTHERS, PAGES, pathOf } from "@/lib/language";
 import { metaIn } from "@/lib/meta";
 import { allPlaces } from "@/lib/places";
@@ -19,8 +20,8 @@ async function mapOf(place: string, language: string) {
   const id = (await allPlaces()).find((p) => pathOf(p.id) === `/${place}`)?.id;
   return id ? { id, language: language as Language } : { language: place as Language, page: MAPS.find((m) => m === language) };
 }
-/** The passport stands on its own. The other pages open beside the map. */
+/** The passport and the pets stand on their own. The other pages open beside the map. */
 export default async function Page({ params }: Props) {
   const { place, language } = await params;
-  return language === "passport" ? <Passport /> : <MapPage {...await mapOf(place, language)} away={language === "explore" || language === "contribute"} />;
+  return language === "passport" ? <Passport /> : language === "pets" ? <Pets /> : <MapPage {...await mapOf(place, language)} away={language === "explore" || language === "contribute"} />;
 }
