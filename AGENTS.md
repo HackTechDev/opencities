@@ -11,6 +11,11 @@ Before you add a place, or change how places are made, read [BUILDING.md](BUILDI
 
 Every change follows [six principles](CONTRIBUTING.md#our-six-principles): openness, working and breaking nothing, speed, staying true to the real place, simplicity and delight, in that order. When you have a question that no rule here answers, try them first. Ask the person you are helping, or the maintainers, only if it is still unclear.
 
+Two habits keep the map useful everywhere and easy to change:
+
+- **Think past your city.** Before you add something for one place, such as a kind of building, a plant or a street detail, ask whether other places could use it, now or later. If so, add it to the shared code or list, and let each place's own data decide where it shows. Keep what is unique, such as a landmark, in the place's own files.
+- **Build it once.** Look for what already does the job, and extend it instead of writing a second version. If two places need the same code or list, move it to where both can use it. A city's file in `builder/cities/` is different: start from a similar one, and keep only the settings that your city needs.
+
 [docs/vision.md](docs/vision.md) has the project's vision, mission and four priorities, which say where the effort goes first.
 
 Three rules come first:
