@@ -43,6 +43,9 @@ import { thingsOf } from "./things.ts";
 import { streetNear } from "./street-near.ts";
 import type { Furniture, streetFurniture } from "./street-furniture.ts";
 import type { Land } from "./bird-seats.ts";
+import type { Pet } from "./pet-rules.ts";
+import type { Around } from "./pet-spots.ts";
+import type { petsOf } from "./pets.ts";
 import type { wildlifeOf } from "./wildlife.ts";
 import type { SignFile, streetSigns } from "./street-signs.ts";
 import { deckPaint } from "./deck-paint.ts";
@@ -63,10 +66,12 @@ export type StreetLoading = {
   /** Prepare the whole neighborhood at a snapped destination before moving there. */
   prepare(x: number, z: number): Promise<boolean>;
   ready(x: number, z: number): boolean;
+  /** Whether the buildings around a place are there. Asking changes nothing. */
+  built(x: number, z: number): boolean;
   solids(x: number, z: number): Solid[];
   placed(): void;
 };
-type Setting = { /** The height that people see at a spot, which near a border can be the other map's. */ under?: (x: number, z: number, own: number) => number; mappedSidewalks?: Place["mappedSidewalks"]; cobbles?: Place["cobbles"]; fineGround: boolean; furniture?: Furniture; /** The parks and the water where birds live, in a place that has any. */ wildlife?: Land; fonts: string; signs?: () => Promise<SignFile>; tunnels?: Tunnel[]; pits?: Pit[]; street?: StreetLoading; /** Gets the graphics chip ready for something new. */ prepare: (what: THREE.Object3D) => Promise<unknown>; cancelled?: () => boolean; city: Awaited<ReturnType<typeof buildCity>>; solids: Solid[]; /** What the map says a building is for, and which are landmarks, to choose who gets a drawn row of shops. */ useOf: (id: string) => string | undefined; landmarks: ReadonlySet<string>; decks: Deck[]; floors?: Deck[]; deckPaths?: DeckPaths; renderer: THREE.WebGLRenderer; green: number[][]; roads: [width: number, ...line: number[]][]; /** Which of them are one-way, by their number. */ oneWay?: number[]; /** The same for the raised roads. */ oneWayDecks?: number[]; ownLines?: Box[]; walks?: Walks; reach: number; /** Its water, land and parks, which say where simulated people can walk. */ lie: MapData; /** The highest ground on the map, in meters. */ highest: number; /** People drive on the left here. */ left: boolean; /** One jump goes less high here than in nature. */ urban: boolean; /** The place's shops, and where a latitude and longitude are in the scene. */ shops: Promise<ShopFile | null>; /** Which place this is, such as `gb/london`, and what the map says about each street, for plates and sidewalks. */ id: string; roadFacts: () => Promise<{ road: (i: number) => Pick<RoadFacts, "name" | "sidewalk" | "surface"> | undefined } | null>; power?: () => Promise<PowerFile>; /** The place's postboxes. */ postboxes?: Promise<BoxFile | null>; /** The place's hedges, shrubs and flower beds, when it has any. */ gardens?: Promise<GardenFile | null>; /** Its outdoor stairs, when it has any, and which of them are tiled. */ stairs?: Promise<StairFile | null>; mosaics?: Mosaic[]; /** The place's fences and walls, when it has any, and its state or province, which says what they are usually made of. */ fences?: Promise<FenceFile | null>; region?: string; /** The middle of the place, as latitude and longitude. */ center?: [lat: number, lon: number]; spot: (at: [number, number]) => readonly [x: number, z: number] };
+type Setting = { /** The height that people see at a spot, which near a border can be the other map's. */ under?: (x: number, z: number, own: number) => number; mappedSidewalks?: Place["mappedSidewalks"]; cobbles?: Place["cobbles"]; fineGround: boolean; furniture?: Furniture; /** The parks and the water where birds live, in a place that has any. */ wildlife?: Land; /** The pets that contributors left here, where their shapes are, and what the one at the start says. */ pets?: { read: () => Promise<{ list: Pet[]; welcome: string; lines: string[] }>; folder: string; /** Where people come in. Without `exact` they stand beside the nearest street. */ start: Around["start"] & { exact?: boolean } } & Pick<Around, "quiet">; fonts: string; signs?: () => Promise<SignFile>; tunnels?: Tunnel[]; pits?: Pit[]; street?: StreetLoading; /** Gets the graphics chip ready for something new. */ prepare: (what: THREE.Object3D) => Promise<unknown>; cancelled?: () => boolean; city: Awaited<ReturnType<typeof buildCity>>; solids: Solid[]; /** What the map says a building is for, and which are landmarks, to choose who gets a drawn row of shops. */ useOf: (id: string) => string | undefined; landmarks: ReadonlySet<string>; decks: Deck[]; floors?: Deck[]; deckPaths?: DeckPaths; renderer: THREE.WebGLRenderer; green: number[][]; roads: [width: number, ...line: number[]][]; /** Which of them are one-way, by their number. */ oneWay?: number[]; /** The same for the raised roads. */ oneWayDecks?: number[]; ownLines?: Box[]; walks?: Walks; reach: number; /** Its water, land and parks, which say where simulated people can walk. */ lie: MapData; /** The highest ground on the map, in meters. */ highest: number; /** People drive on the left here. */ left: boolean; /** One jump goes less high here than in nature. */ urban: boolean; /** The place's shops, and where a latitude and longitude are in the scene. */ shops: Promise<ShopFile | null>; /** Which place this is, such as `gb/london`, and what the map says about each street, for plates and sidewalks. */ id: string; roadFacts: () => Promise<{ road: (i: number) => Pick<RoadFacts, "name" | "sidewalk" | "surface"> | undefined } | null>; power?: () => Promise<PowerFile>; /** The place's postboxes. */ postboxes?: Promise<BoxFile | null>; /** The place's hedges, shrubs and flower beds, when it has any. */ gardens?: Promise<GardenFile | null>; /** Its outdoor stairs, when it has any, and which of them are tiled. */ stairs?: Promise<StairFile | null>; mosaics?: Mosaic[]; /** The place's fences and walls, when it has any, and its state or province, which says what they are usually made of. */ fences?: Promise<FenceFile | null>; region?: string; /** The middle of the place, as latitude and longitude. */ center?: [lat: number, lon: number]; spot: (at: [number, number]) => readonly [x: number, z: number] };
 /** Where someone starts, in the scene's meters. */
 export type Start = { x: number; z: number; facing: number; /** Stands right there, instead of beside the nearest street. */ exact?: boolean; /** How far they look down at first. */ rise?: number; /** Starts hovering in the air at this height, instead of on the ground. */ high?: number; /** At exactly that height, where someone else was, and on the ground if that is where it is. */ hold?: boolean; /** Starts beside a person at an invitation spot. */ beside?: boolean };
 /** Where a flight to a landmark goes: first to a spot with a clear view of it, then toward its middle, `cx` and `cz`, until `left` meters are gone. `cy` is the height of its middle. `over` is the height that clears the buildings on the way, and `peak` the hills. */
@@ -81,7 +86,7 @@ export type Doing = { driving: boolean; hovering: boolean; /** On skis. */ skiin
 export type Passing = { x: number; y: number; z: number; held: string[]; way: Way; coat: PaintName; /** Which raised road they are on, counted from the lowest, and how many are there. */ deck: { level: number; of: number } | null } & Record<"yaw" | "pitch" | "turn" | "away" | "rising" | "above" | "close" | "jumps" | "from" | "speed" | "sideways" | "forward" | "pace" | "onward" | "ahead", number> & Record<"air" | "soaring" | "high" | "diving" | "pack", boolean>;
 
 /** Someone in the city, on foot or on something to ride, seen from behind, through their own eyes, or circled. */
-export async function explorer({ under, mappedSidewalks, cobbles, fineGround, furniture, wildlife, fonts, signs, tunnels = [], pits, city, renderer, solids, useOf, landmarks, prepare, decks, floors, deckPaths, green, roads, oneWay, walks, oneWayDecks, ownLines, reach, lie, highest, shops: file, id, roadFacts, power, postboxes, gardens, stairs, mosaics, fences, region, center, spot, left, urban, street, cancelled = () => false }: Setting, folder: string, name: string, start: Start) {
+export async function explorer({ under, mappedSidewalks, cobbles, fineGround, furniture, wildlife, pets, fonts, signs, tunnels = [], pits, city, renderer, solids, useOf, landmarks, prepare, decks, floors, deckPaths, green, roads, oneWay, walks, oneWayDecks, ownLines, reach, lie, highest, shops: file, id, roadFacts, power, postboxes, gardens, stairs, mosaics, fences, region, center, spot, left, urban, street, cancelled = () => false }: Setting, folder: string, name: string, start: Start) {
   const motorDecks = deckPaths ? decks.filter((_, i) => !deckPaths[i] || deckPaths[i] === "lanes") : decks;
   let walk: number[][] | undefined;
   void file.then((f) => { walk = f?.paths?.walk; });
@@ -444,6 +449,14 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
   }).catch((e) => { if (!closed()) console.warn("Street furniture:", e); });
   let animals: ReturnType<typeof wildlifeOf> | undefined, wild = true;
   if (wildlife) void import("./wildlife.ts").then(({ animalsOf, wildlifeOf }) => { const here = animalsOf(id); if (here && !closed()) animals = wildlifeOf(stage, world, net, things, surface, wildlife, city.closeUp.small, here, { tall: (x, z) => meadow?.tall(x, z) ?? 0, stem: (x, z, far) => meadow?.stem(x, z, far) ?? null }, (x, z) => { let up = 0; for (const tall of city.closeUp.turf) up = Math.max(up, tall(x, z)); return up; }, { where: center && { country: id.split("/")[0], region, lat: center[0], lon: center[1] }, day: city.day }, power ? (x, z, far) => lines?.wires(x, z, far) ?? [] : undefined); }).catch((e) => { if (!closed()) console.warn("Wildlife:", e); });
+  let company: ReturnType<typeof petsOf> | undefined;
+  // Who has a pet here comes from a live list, so it waits until somebody roams, and a city without any loads nothing else.
+  if (pets) void pets.read().then(async ({ list, ...words }) => {
+    if (!list.length || closed()) return;
+    const [{ petsOf }, { dryOf, spotsOf }] = await Promise.all([import("./pets.ts"), import("./pet-spots.ts")]), from = pets.start, side = from.exact ? null : streetNear(roads, decks, from.x, from.z, undefined, walk, sidewalk);
+    const around = { walls: () => contact, edge: net.edge, dry: dryOf(lie), quiet: pets.quiet, start: side ? { x: side.x, z: side.z, facing: -(Math.cos(side.along + from.facing) < 0 ? side.along + Math.PI : side.along) } : from, reach };
+    if (!closed()) company = petsOf(stage, world, { edge: (x, z) => (around.dry(x, z) ? net.edge(x, z) : 0) }, things, surface, list, pets.folder, () => named, () => matchMedia("(prefers-reduced-motion: reduce)").matches, (pet) => spotsOf(pet.on, around), words, street?.built, () => crowd?.who ?? []);
+  }).catch((e) => { if (!closed()) console.warn("Pets:", e); });
   let names: ReturnType<typeof streetSigns> | undefined;
   if (signs) void Promise.all([import("./street-signs.ts"), signs(), paths]).then(([{ streetSigns }, f, paths]) => {
     if (!closed() && ((!plated && f.corners.length) || f.stations?.length)) names = streetSigns(stage, walls, net, things, plated ? { ...f, corners: [] } : f, spot, surface, city.closeUp.small, fonts, paths,
@@ -458,7 +471,7 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
     crowd = null;
     if (!url || closed()) return;
     const mine = calling = new AbortController(), { signal } = mine, sunken = nearPit(pits ?? []);
-    const clear = (x: number, z: number, r: number) => { const y = ground(x, z); return !sunken(x, z) && !things.push({ x, y, z }, r, TALL) && walls.fits(x, y, z, r, TALL); };
+    const clear = (x: number, z: number, r: number) => { const y = ground(x, z); return !sunken(x, z) && !company?.lives(x, z, r) && !things.push({ x, y, z }, r, TALL) && walls.fits(x, y, z, r, TALL); };
     try {
       const [{ walkers }, f] = await Promise.all([import("./walkers.ts"), file]);
       if (signal.aborted) return;
@@ -705,6 +718,12 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
     people,
     /** Shows the birds and squirrels, as from the start, or takes them away. */
     animals(on: boolean) { wild = on; if (!on) animals?.clear(); },
+    /** Somebody clicked at the end of this ray. Gives whether a pet was there, which then answers. */
+    greet: (ray: THREE.Ray) => company?.tap(ray) ?? false,
+    /** Whether a click at the end of this ray would reach a pet. */
+    meets: (ray: THREE.Ray) => company?.under(ray) ?? false,
+    /** The pets that are drawn now. */
+    pets: () => company?.shown() ?? [],
     get named() { return named; },
     /** An emoji over someone's head, or over this person's own. */
     say(emoji: string, id?: string) { if (id === undefined) bubble.say(emoji); else others?.say(id, emoji); },
@@ -975,6 +994,8 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
       names?.follow(renderer, at.x, at.z, contact);
       items?.follow(at.x, at.z, contact);
       if (wild && ready()) animals?.follow(dt, at, swift, camera, others?.around(130));
+      // Pets belong to whoever built something here, so the switch for the wildlife leaves them alone.
+      if (ready()) company?.follow(dt, at, swift, camera);
       lens = camera;
       const coupe = driving && !car!.seat;
       if (!driving) city.tunnels.own = null;
@@ -1075,7 +1096,7 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
       bubble.step(dt, head, eye);
       return aim;
     },
-    leave() { if (gone) return; finish(false); gone = true; moving++; asked++; void people(null); city.obey(null); others?.dispose(); bubble.dispose(); label.dispose(); skis?.snow.dispose(); lamp.off(); avatar.dispose(); car?.dispose(); leaves.dispose(); fronts.dispose(); streets.dispose(); raised?.dispose(); garden?.dispose(); meadow?.dispose(); climbs?.dispose(); fenced?.dispose(); trim.dispose(); homes?.dispose(); posts.dispose(); glints.dispose(); shops?.dispose(); plates?.dispose(); mail?.dispose(); lines?.dispose(); names?.dispose(); items?.dispose(); animals?.dispose(); stage.removeFromParent(); },
+    leave() { if (gone) return; finish(false); gone = true; moving++; asked++; void people(null); city.obey(null); others?.dispose(); bubble.dispose(); label.dispose(); skis?.snow.dispose(); lamp.off(); avatar.dispose(); car?.dispose(); leaves.dispose(); fronts.dispose(); streets.dispose(); raised?.dispose(); garden?.dispose(); meadow?.dispose(); climbs?.dispose(); fenced?.dispose(); trim.dispose(); homes?.dispose(); posts.dispose(); glints.dispose(); shops?.dispose(); plates?.dispose(); mail?.dispose(); lines?.dispose(); names?.dispose(); items?.dispose(); animals?.dispose(); company?.dispose(); stage.removeFromParent(); },
   };
   await Promise.all([stage.settled(), cars]);
   // The first picture had to lay all of this at once, which froze the page. So it lies there before, one part at a time.

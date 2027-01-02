@@ -14,3 +14,9 @@ export function PassportLink() {
   const { t, language } = useText();
   return <Link href={addressIn(language, "/passport")} className="flex min-h-14 items-center justify-center rounded-lg bg-[#0b5cad] px-5 font-semibold text-white hover:brightness-110 max-sm:col-span-2">{t("passport.see")}</Link>;
 }
+
+/** The way to choose a pet for a city. With `user`, the page shows right away what they built. */
+export function PetLink({ place, user, className }: { place: string; user?: string; className: string }) {
+  const { t, language } = useText();
+  return <Link href={`${addressIn(language, "/pets")}?${new URLSearchParams({ ...(user && { user }), place: pathOf(place).slice(1) })}`} prefetch={false} className={className}>{t("pets")}</Link>;
+}

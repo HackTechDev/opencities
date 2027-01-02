@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { type CityView, type Drop, type Landmark, mountCity, type Options, type Picked, type Region, type ShopCard, type Shown, type Time } from "opencities/engine";
+import type { Pet } from "opencities/pets";
 import { type OnNear, remember } from "./near";
 import { Weekly } from "./weekly";
 import { track, versionOf } from "@/lib/analytics";
@@ -295,11 +296,14 @@ export function Home({ places: all, id, page, building, touring, onGo }: { place
   /** A friend's badge led here, or someone pressed the tour while the city was loading, so it starts once the city is ready. */
   const asked = useRef(touring ? id : null);
   useEffect(() => { if (!asked.current || load.state !== "ready" || !tour.stops) return; const next = asked.current === tour.id && nextOf(progress.read(), tour.id, tour.stops); asked.current = null; if (next) lead(next); }, [load.state, tour, lead]);
+  /** What the pet at the start of a city says. */
+  const words = useRef((_: string) => ({ welcome: "", lines: [] as string[] })); words.current = (place) => { const here = places.find((p) => p.id === place); return { welcome: here ? t("pets.welcome", { place: here.name }) : "", lines: t("pets.lines").split("|") }; };
   /** What a map tells the page, for as long as it is the one on the screen. */
   const listen = useCallback((node: HTMLElement): Partial<Options> => ({
     // It opens in the same time of the year, so nothing blooms for a moment first.
     day: seasonNow.current,
     trafficUrl: "/drive/traffic",
+    pets: async (place) => { const r = await fetch("/api/pets"); return { list: r.ok ? ((await r.json()) as Record<string, Pet[]>)[place] ?? [] : [], ...words.current(place) }; },
     onTileError: (failed) => { if (layer.current?.node === node) setLoad((l) => ({ ...l, tileError: failed })); },
     onEdge: (to) => enter(node, to),
     // A gold pin flies people there, and a checked one opens its page.
