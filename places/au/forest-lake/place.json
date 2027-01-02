@@ -186,12 +186,13 @@
   ],
   "view": {
     "at": [
-      -27.62181,
-      152.96502
+      -27.62148,
+      152.96551
     ],
-    "facing": 171,
+    "facing": 151,
     "distance": 1010,
-    "rise": 0.73
+    "rise": 0.69,
+    "lookUp": 15
   },
   "walk": {
     "at": [
@@ -201,37 +202,11 @@
     "facing": 153
   },
   "landmarks": [
-    {
-      "id": "r2717198",
-      "name": "Forest Lake Stage",
-      "facing": 16
-    },
-    {
-      "id": "w113683463",
-      "name": "Forest Lake Amphitheatre",
-      "facing": 130
-    },
-    {
-      "id": "w13914944",
-      "name": "Forest Lake Shopping Centre",
-      "facing": 288,
-      "wikidata": "Q5469006",
-      "names": {}
-    },
-    {
-      "id": "r1783407",
-      "name": "Forest Lake State High School",
-      "facing": 295,
-      "wikidata": "Q5469007",
-      "names": {}
-    },
-    {
-      "id": "r1783408",
-      "name": "St John's Anglican College",
-      "wikidata": "Q7593528",
-      "facing": 139,
-      "names": {}
-    }
+    {"id":"r2717198","name":"Forest Lake Stage","facing":16},
+    {"id":"w113683463","name":"Forest Lake Amphitheatre","facing":130},
+    {"id":"w13914944","name":"Forest Lake Shopping Centre","facing":288,"wikidata":"Q5469006","names":{}},
+    {"id":"r1783407","name":"Forest Lake State High School","facing":295,"wikidata":"Q5469007","names":{}},
+    {"id":"r1783408","name":"St John's Anglican College","wikidata":"Q7593528","facing":139,"names":{}}
   ],
   "woods": [
     {
