@@ -26,6 +26,16 @@ Three rules come first:
 
 **Two skills do the last part for you.** When the work is finished, follow `.agents/skills/submit-pr/SKILL.md`: it checks the work, opens the pull request and answers what comes back. A maintainer who wants to merge one follows `.agents/skills/land/SKILL.md`. A third, `.agents/skills/publish-now/SKILL.md`, is for a maintainer whose merged fix can't wait for the checks. In most agents they are `/submit-pr` and `/land`, and in Codex `$submit-pr` and `$land`. If yours has no skills, read the file and do what it says. Never push to `main` or merge in any other way than these pages describe. Claude Code's own `/ship` doesn't know our rules, so use `submit-pr` to open the pull request.
 
+## Be gentle on the computer
+
+One open city can take several gigabytes of memory, and other people and agents may be using the same computer. This holds for every agent and every browser, also one built into your app.
+
+- **Keep one map open at a time.** Use the same tab again instead of opening another, and never leave a second city open behind it.
+- **Close it when you have looked.** Once you have your answer or picture, close the tab or browser panel and stop the site, also when you will need them again later. Starting again is cheap. Leave them open only while your person is using them, and tell them what is still running.
+- **Before you wait, hand over or finish,** check that nothing of yours still runs: sites, browsers, watchers and scripts in the background, and those of agents you started.
+- **Close only what you started.** Stop a program by its process id, never by its name or port alone. If something else uses a lot of memory, tell your person.
+- **Run one heavy job at a time,** such as a build, the full tests, a place being built or a speed test. If the computer is short of memory, wait, or do work that only reads and writes files.
+
 ## If you are using OpenCities in another project
 
 The rest of this file is about adding to OpenCities. If you are building something else with it, run `npm install opencities` and read [the package's page](packages/opencities/npm/README.md). You don't need to copy this repository or rebuild a city:
@@ -719,11 +729,11 @@ A change to walls, trees, cars or the ground is also seen from the street. Press
 
 ## Test in the browser
 
-**Always test the site in Claude in Chrome, never in a hidden browser,** so the person you are helping can watch and step in.
+**Always test the site in a browser window that the person you are helping can see, never in a hidden one,** so they can watch and step in.
 
-- Open the running site in a Chrome tab, then click, fly and take screenshots there. Test one page at a time, because several 3D maps at once overheat the computer.
+- Use what your agent has for this: a browser built into its app, or one it controls through an extension, such as Claude in Chrome. If it has none or it isn't connected, say so, and ask your person to connect it or to look for you.
+- Open the running site there, then click, fly and take screenshots. Keep one map open at a time, and close it and stop the site when you are done. See "Be gentle on the computer".
 - Don't write scripts that start a headless browser, with Playwright or anything else, to try out a change.
-- If Claude in Chrome isn't connected, say so and ask your person to connect it. With another coding agent, use a browser window that your person can see.
 - The project's own commands, such as `npm run speed` and `site/scripts/shots.mjs`, may still start their own browser, because they measure and take pictures the same way every time.
 
 ## Check what sits on the ground
