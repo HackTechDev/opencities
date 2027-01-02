@@ -8,6 +8,7 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, re
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { clean } from "../speed-result.mjs";
+import { verifiedSpeed } from "../speed-mark.mjs";
 
 const REPO = "william-wei-zhu/opencities", HOME = "/Library/OpenCitiesSpeed", IN = join(HOME, "in"), STATE = join(HOME, "state"), START = join(HOME, "start"), USER = "ocspeed";
 const TOOLS = join(process.env.HOME ?? "", "opencities/tools"), LOCK = join(TOOLS, "lock"), LARGEST = 1.5e9, LONGEST = 90 * 60;
@@ -22,7 +23,7 @@ export function labeledSince(head, events, pushes) {
 }
 
 /** The bundle to time now, or null. Only the individual pull request from `latest` says whether it conflicts with main. */
-export function next(artifacts, pulls, done, read, latest, now = Date.now()) {
+export function next(artifacts, pulls, done, read, latest, now = Date.now(), skip = () => false) {
   const queue = [], seen = new Set();
   for (const a of [...artifacts].sort((x, y) => y.id - x.id)) {
     if (a.expired || a.name !== "speed-test") continue;
@@ -47,6 +48,7 @@ export function next(artifacts, pulls, done, read, latest, now = Date.now()) {
     if (live.mergeable !== true || live.state !== "open" || live.base.ref !== "main" || live.head.sha !== pull.head.sha) continue;
     // Somebody who can write here made the branch, or a maintainer read this version and added the label.
     if (live.head.repo?.full_name !== REPO && !(live.head.repo && live.labels.some((l) => l.name === "speed-test") && read(live))) continue;
+    if (skip(live)) continue;
     return { id, pr: live.number, head: live.head.sha };
   }
   return null;
@@ -123,7 +125,18 @@ export function nextJob(done, api, now = Date.now()) {
     if (list.length < 100 || list.every((a) => a.expired)) break;
   }
   if (tests.some((a) => !a.expired && !done.includes(a.id))) for (let page = 1; page <= 10; page++) { const list = api(`repos/${REPO}/pulls?state=open&per_page=100&page=${page}`); pulls.push(...list); if (list.length < 100) break; }
-  return next(tests, pulls, done, read, (p) => api(`repos/${REPO}/pulls/${p.number}`), now);
+  // A decision can be withdrawn. Skip only this turn, without marking the bundle done.
+  return next(tests, pulls, done, read, (p) => api(`repos/${REPO}/pulls/${p.number}`), now, (pull) => {
+    try {
+      const decision = verifiedSpeed({ number: pull.number, head: pull.head.sha, get: api });
+      if (!decision) return false;
+      console.log(`Skipping #${pull.number} at ${pull.head.sha}: ${decision.kind} by ${decision.login}, ${decision.url}`);
+      return true;
+    } catch (error) {
+      console.warn(`Could not verify the speed decision for #${pull.number}; timing it as usual: ${error.message}`);
+      return false;
+    }
+  });
 }
 
 function turn() {

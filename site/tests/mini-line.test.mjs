@@ -63,6 +63,13 @@ test("only a confirmed conflict is called a conflict", () => {
   assert.deepEqual(automatic([pack(1)], [fork], [], () => true, live, now), { ready: [1], waiting: [] });
 });
 
+test("a verified speed decision removes a runnable test from both counts, not from the next snapshot", () => {
+  const line = (skip) => automatic([pack(1), pack(2)], [pull(1), pull(2)], [], assert.fail, live, now, skip);
+  assert.deepEqual(line((p) => p.number === 1), { ready: [2], waiting: [] });
+  assert.deepEqual(line(() => false), { ready: [1, 2], waiting: [] });
+  assert.throws(() => line(failed), /timeout/);
+});
+
 test("only the latest turn's header identifies the running test", () => {
   const log = `2027-01-01T11:00:00Z\nThe daily round, ${"b".repeat(40)}\n2027-01-01T12:00:00Z\n`;
   assert.match(header(log), /don't count it twice/);
@@ -89,6 +96,7 @@ test("a snapshot excludes the running head even before its bundle is marked done
     */pulls\\?*) echo '${JSON.stringify([pull(1), pull(2)])}' ;;
     */pulls/1) echo '${JSON.stringify(pull(1))}' ;;
     */pulls/2) echo '${JSON.stringify(pull(2))}' ;;
+    */commits/2/statuses*) echo '[]' ;;
     *) exit 1 ;;
   esac`, '{"done":[],"head":"1"}');
   const result = run("--automatic");

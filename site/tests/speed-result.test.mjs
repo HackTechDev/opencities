@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { clean, comment } from "../scripts/speed-result.mjs";
+import { speedDescription } from "../scripts/speed-mark.mjs";
 import { readFileSync } from "node:fs";
 import { fresh, save } from "../scripts/round-result.mjs";
 import { PLACES } from "../scripts/round.mjs";
@@ -118,6 +119,7 @@ test("the daily round goes first, then the usual pull request order resumes", ()
     looked = true;
     if (path.includes("name=speed-test")) return { artifacts: [art(1, "a"), art(2, "b")] };
     if (path.includes("/pulls?")) return pulls;
+    if (path.includes("/statuses?")) return [];
     return current(pulls.find((p) => path.endsWith(`/pulls/${p.number}`)));
   };
   assert.deepEqual(nextJob([], api, noon), { id: 3, round: true, head: sha });
@@ -125,6 +127,35 @@ test("the daily round goes first, then the usual pull request order resumes", ()
   assert.equal(nextJob([3], api, noon).pr, 1);
   assert.equal(nextJob([], api, noon + 12 * 3600000).pr, 1);
   assert.equal(nextJob([3, 1], api, noon).pr, 2);
+});
+test("the mini skips a verified waiver for this turn only and still times an unverifiable one", () => {
+  const pulls = [pull(1, sha), pull(2, base)], done = [];
+  const url = "https://github.com/william-wei-zhu/opencities/pull/1#issuecomment-123";
+  const user = { type: "User", login: "andyszy" }, body = `Speed test waived for #1@${sha}.\n\nReason: Only text changed.`;
+  const page = "## Who can merge\n\n| **Andy** (`andyszy`) | Everything |";
+  const status = { context: "speed", state: "success", creator: user, target_url: url, description: speedDescription(1, body) };
+  const answers = {
+    "actions/artifacts?name=daily-round&per_page=100&page=1": { artifacts: [] },
+    "actions/artifacts?name=speed-test&per_page=100&page=1": { artifacts: [art(1, sha), art(2, base)] },
+    "pulls?state=open&per_page=100&page=1": pulls,
+    "pulls/1": current(pulls[0]), "pulls/2": current(pulls[1]),
+    [`commits/${sha}/statuses?per_page=100`]: [status],
+    [`commits/${base}/statuses?per_page=100`]: [],
+    "issues/comments/123": { html_url: url, user, body },
+    "contents/docs/reviewing.md?ref=main": { content: Buffer.from(page).toString("base64") },
+  };
+  const api = (path) => {
+    const key = path.replace(/^repos\/william-wei-zhu\/opencities\//, "");
+    if (!(key in answers)) throw new Error(`No response for ${key}`);
+    return answers[key];
+  };
+  assert.equal(nextJob(done, api, noon).pr, 2);
+  assert.deepEqual(done, []);
+  status.state = "failure";
+  assert.equal(nextJob(done, api, noon).pr, 1);
+  status.state = "success";
+  delete answers["issues/comments/123"];
+  assert.equal(nextJob(done, api, noon).pr, 1);
 });
 test("only a pack that the daily run on main made is timed, once and on its own day", () => {
   const now = noon;
