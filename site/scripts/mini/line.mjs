@@ -84,7 +84,7 @@ export function automatic(artifacts, pulls, done, approved, detail, now = Date.n
     else if (live?.mergeable === null) why = "GitHub hasn't worked out whether it conflicts yet";
     else if (pull.head.repo.full_name !== OURS) why = "the fork needs the speed-test label for this commit";
     else why = "passed over for another reason: see next() in fetch.mjs";
-    waiting.push([pull.number, why]);
+    if (!skip(live ?? pull)) waiting.push([pull.number, why]);
   }
   return { ready: ready.filter((number) => !skip(details.get(number))), waiting };
 }

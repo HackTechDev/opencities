@@ -63,10 +63,11 @@ test("only a confirmed conflict is called a conflict", () => {
   assert.deepEqual(automatic([pack(1)], [fork], [], () => true, live, now), { ready: [1], waiting: [] });
 });
 
-test("a verified speed decision removes a runnable test from both counts, not from the next snapshot", () => {
-  const line = (skip) => automatic([pack(1), pack(2)], [pull(1), pull(2)], [], assert.fail, live, now, skip);
-  assert.deepEqual(line((p) => p.number === 1), { ready: [2], waiting: [] });
-  assert.deepEqual(line(() => false), { ready: [1, 2], waiting: [] });
+test("a verified speed decision removes ready and waiting tests for this snapshot only", () => {
+  const packs = [pack(1), pack(2), pack(3, { created_at: new Date(now).toISOString() })];
+  const line = (skip) => automatic(packs, [pull(1), pull(2), pull(3)], [], assert.fail, live, now, skip);
+  assert.deepEqual(line((p) => p.number !== 2), { ready: [2], waiting: [] });
+  assert.deepEqual(line(() => false), { ready: [1, 2], waiting: [[3, "the pack is under ten minutes old"]] });
   assert.throws(() => line(failed), /timeout/);
 });
 
