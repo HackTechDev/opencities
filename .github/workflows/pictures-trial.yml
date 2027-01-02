@@ -9,6 +9,13 @@ jobs:
   take:
     runs-on: macos-15 # Its graphics chip draws the map as a visitor sees it
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: 0, places: "ar/cordoba ar/mendoza au/brisbane cl/pucon de/dresden es/dos-hermanas es/sant-cugat-del-valles fi/helsinki ie/limerick it/venice jp/kyoto jp/yonezawa mf/saint-martin mx/tijuana np/banepa np/belbari np/bhadrapur np/bhimdatta np/birendranagar np/chainpur np/chandragiri np/chautara np/damak np/dhading np/dhulikhel np/dipayal-silgadhi np/garuda np/gokarneshwar np/ilam np/jitpur-simara np/kamalamai np/khandbari np/konjyosom np/langtang-national-park np/mahankal np/manma np/mechinagar np/nagarjun np/panauti np/phidim np/rajbiraj np/salleri np/shey-phoksundo-national-park np/sundarharaincha np/tikapur np/triyuga th/bueng-kan us/the-bronx uz/khiva" }
+          - { part: 1, places: "ar/la-plata ar/rosario be/bruges cl/punta-arenas de/munich es/girona es/seville fr/ecrins ie/nenagh jo/amman jp/osaka lt/vilnius mx/ensenada np/amargadhi np/bardibas np/beni np/bharatpur np/bhojpur np/birgunj np/chame np/chandrapur np/chitwan-national-park np/damauli np/dhankuta np/dhunche np/dunai np/gaur np/gorkha np/inaruwa np/jomsom np/kawasoti np/khaptad-national-park np/kusma np/madhyapur-thimi np/malangwa np/manthali np/musikot np/narayan np/parsa-national-park np/phungling np/rara-national-park np/shankharapur np/simikot np/suryabinayak np/tilottama np/tulsipur th/nong-bua-lamphu us/troutdale uz/samarkand" }
+          - { part: 2, places: "ar/mar-del-plata at/vienna ca/torbay cn/chongqing es/archena es/malaga es/terrassa fr/marseille in/mysuru jp/hachijo jp/yokohama lv/riga mx/mexicali np/baglung np/bardiya-national-park np/besisahar np/bheri np/bidur np/budhanilkantha np/chandannath np/changunarayan np/dakshinkali np/dasharathchand np/dharan np/diktel np/gamgadhi np/godawari np/hetauda np/jaleshwar np/kalaiya np/khalanga np/kohalpur np/lahan np/mahalaxmi np/mangalsen np/martadi np/myanglung np/okhaldhunga np/pathari-sanischare np/putalibazar np/ratnanagar np/sharada np/siraha np/tarakeshwar np/tokha np/urlabari us/arlington-massachusetts uz/bukhara uz/tashkent" }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,13 +33,13 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: mkdir -p places && node site/scripts/pictures.mjs $PLACES
         env:
-          PLACES: es/sant-cugat-del-valles uz/samarkand np/rara-national-park
+          PLACES: ${{ matrix.places }}
           SITE: https://opencities.dev
           OUT: ${{ runner.temp }}/pictures
           CHANNEL: chrome
       - uses: actions/upload-artifact@v4
         with:
-          name: pictures
+          name: pictures-${{ matrix.part }}
           path: ${{ runner.temp }}/pictures
           if-no-files-found: ignore
           retention-days: 7
