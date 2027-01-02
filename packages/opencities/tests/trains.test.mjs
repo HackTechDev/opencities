@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector2 } from "three";
-import { chainsOf, colorOf, cover, cutFree, flatTop, intervalOf, layRails, netOf, raise, refit, surveyed } from "../src/builder/trains.mjs";
+import { chainsOf, colorOf, cover, cutFree, dug, flatTop, intervalOf, layRails, netOf, raise, refit, surveyed, unpacked } from "../src/builder/trains.mjs";
 import { checkRailGround, checkRails } from "../src/check.mjs";
 import { gatesOf } from "../src/engine/gates.ts";
 import { buildRails, lineOf } from "../src/engine/rails.ts";
@@ -385,6 +385,19 @@ test("tracks cross a short bridge straight between the surveyed banks, and no st
 test("a short tunnel stays one where the survey shows a lid over it, and is open where it shows the tracks", () => {
   const make = (lid) => { const rows = net([way(1, rail, [[-400, 0], [-30, 0, 7]]), way(2, { ...rail, tunnel: "yes" }, [[-30, 0, 7], [30, 0, 8]]), way(3, rail, [[30, 0, 8], [400, 0]])]); for (const l of rows.links) if (l.tunnel) { l.tunnel = false; l.short = true; } cover(rows, (x) => (Math.abs(x) < 30 ? lid : 0)); return rows.links.filter((l) => l.tunnel).length; };
   assert.ok(make(6) > 0); assert.equal(make(0.5), 0);
+});
+test("cuttings keep a surveyed short opening or station hall open, but still draw tunnel leads", () => {
+  const ways = [way(1, rail, [[-400, 0], [-30, 0, 7]]), way(2, { ...rail, tunnel: "yes" }, [[-30, 0, 7], [30, 0, 8]]), way(3, rail, [[30, 0, 8], [400, 0]])];
+  const elements = [ways, [], [], [], []], place = { center, reach }, map = scene(), build = (options) => dug(layRails(elements, place, map, undefined, options), elements, place, map, options);
+  const halls = [[[-31, -10], [31, -10], [31, 10], [-31, 10]].map((p) => { const { lat, lon } = at(p); return [lat, lon]; })];
+  const enclosed = (r) => r.tracks.filter(([kind]) => kind >= 8).flatMap(([, ...row]) => unpacked(row));
+  assert.ok(enclosed(build()).some((p) => p.up < -4), "without a survey or hall this is a cutting");
+  assert.ok(enclosed(build({ beds: (x) => (Math.abs(x) < 30 ? 6 : 0) })).some((p) => Math.abs(p.x) < 20), "a surveyed lid still gets tunnel leads");
+  for (const options of [{ beds: () => 0 }, { halls, beds: (x) => (Math.abs(x) < 30 ? 6 : 0) }]) {
+    const { tracks } = build(options), open = tracks.filter(([kind]) => kind < 8).map(([, ...row]) => unpacked(row));
+    assert.equal(enclosed({ tracks }).length, 0);
+    assert.ok(open.some((l) => l[0].x < -30 && l.at(-1).x > 30 && l.every((p) => Math.abs(p.up - 0.4) < 0.15)));
+  }
 });
 test("many short pieces at a tunnel's mouth don't outvote the long one under the hill", () => {
   const rows = net([way(1, rail, [[-400, 0], [-30, 0, 7]]), way(2, { ...rail, tunnel: "yes" }, [[-30, 0, 7], [-28, 0], [-26, 0], [-24, 0], [-22, 0], [30, 0, 8]]), way(3, rail, [[30, 0, 8], [400, 0]])]);

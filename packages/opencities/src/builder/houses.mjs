@@ -104,7 +104,7 @@ export function offStreets(rows, roads) {
 }
 
 /** The open tracks of `rails.json` as rows like a scene's raised roads: a width, then half meters east, north and up. */
-export const tracksOf = (rails) => (rails?.tracks ?? []).map(([, ...f]) => { const at = [0, 0, 0]; return [3, ...f.map((v, i) => (at[i % 3] += v) / 5)]; });
+export const tracksOf = (rails) => (rails?.tracks ?? []).filter(([kind]) => kind < 8).map(([, ...f]) => { const at = [0, 0, 0]; return [3, ...f.map((v, i) => (at[i % 3] += v) / 5)]; });
 
 /** Puts houses into a scene: those that `alone` picks with their own outline, and the rest joined into about `wanted` blocks. None stands on a street or on one of the `tracks`. */
 export function putIn(scene, houses, { half, wanted, alone = () => false, square = false, plainer, gap = 1, tracks = [] }) {
