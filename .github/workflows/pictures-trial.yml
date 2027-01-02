@@ -1,0 +1,38 @@
+name: Pictures trial
+# Only for trying the job on this branch. It is removed before the merge.
+on:
+  push:
+    branches: [claude/certificate-pictures]
+permissions:
+  contents: read
+jobs:
+  take:
+    runs-on: macos-15 # Its graphics chip draws the map as a visitor sees it
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          persist-credentials: false
+          sparse-checkout: |
+            site/scripts
+            site/src/lib
+            packages/opencities
+            live
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: mkdir -p places && node site/scripts/pictures.mjs $PLACES
+        env:
+          PLACES: es/sant-cugat-del-valles uz/samarkand np/rara-national-park
+          SITE: https://opencities.dev
+          OUT: ${{ runner.temp }}/pictures
+          CHANNEL: chrome
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 7
