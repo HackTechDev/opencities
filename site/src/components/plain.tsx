@@ -19,7 +19,7 @@ export async function Plain({ places, id, page, language = "en" }: { places: Lis
   return (
     <div className="flex h-dvh flex-col">
       <Header />
-      <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-5 lg:w-[30rem] lg:border-e lg:border-line">
+      <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-5 lg:w-[430px] lg:border-r lg:border-line rtl:lg:self-end">
         <div className="mx-auto grid max-w-xl gap-4">
           <h1 className="text-[clamp(1.6rem,5.2vw,2.2rem)] leading-[1.08]">{title}</h1>
           <p className="text-lg">{t("intro.what")}</p>
