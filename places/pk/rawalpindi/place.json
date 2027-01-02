@@ -239,6 +239,36 @@
       "license": "CC BY-SA 4.0",
       "url": "https://commons.wikimedia.org/wiki/File:Markazi_Jamia_Masjid,_Rawalpindi_1.jpg",
       "used": "Factual photo reference for the original Markazi Jamia Masjid facade, domes and turrets; no image pixels distributed"
+    },
+    {
+      "name": "OpenStreetMap contributors and original geometry by MoNav26",
+      "license": "ODbL-1.0",
+      "url": "https://www.openstreetmap.org/way/782097539",
+      "used": "Shape of Sujan Singh Haveli"
+    },
+    {
+      "name": "Marym1718 — Haveli Sujan Singh first floor.jpg (26 Sep 2025)",
+      "license": "CC BY 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Haveli_Sujan_Singh_first_floor.jpg",
+      "used": "Factual reference for original upper verandas and window canopies; no photo pixels or photo-derived mesh"
+    },
+    {
+      "name": "Marym1718 — Haveli Sujan Singh overgrown walls.jpg (26 Sep 2025)",
+      "license": "CC BY 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Haveli_Sujan_Singh_overgrown_walls.jpg",
+      "used": "Factual reference for weathered brick and arcade arches; no photo pixels or photo-derived mesh"
+    },
+    {
+      "name": "Marym1718 — Haveli Sujan Singh view of roof.jpg (26 Sep 2025)",
+      "license": "CC BY 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Haveli_Sujan_Singh_view_of_roof.jpg",
+      "used": "Factual reference for roof parapet and recessed openings; no photo pixels or photo-derived mesh"
+    },
+    {
+      "name": "Marym1718 — Haveli Sujan Singh.jpg (26 Sep 2025)",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Haveli_Sujan_Singh.jpg",
+      "used": "Factual reference for present-day open courtyard and weathered masonry; no photo pixels or photo-derived mesh"
     }
   ]
 }
