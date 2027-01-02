@@ -148,38 +148,44 @@
       "license": "Public domain",
       "url": "https://www.usgs.gov/3d-elevation-program",
       "used": "Building heights, ground heights and trees from the 2019 laser scan"
+    },
+    {
+      "name": "ericksoa",
+      "license": "MIT",
+      "url": "https://github.com/william-wei-zhu/opencities/tree/main/places/us/breezewood",
+      "used": "Original 3D forecourt models and the Lincoln Highway roadside sign landscape"
     }
   ],
   "measured": "2027-01-02",
   "heights": "Measured by the 2019 laser scan where possible, otherwise from OpenStreetMap or estimated",
   "view": {
     "at": [
-      40.00029051,
-      -78.23404491
+      39.99938322,
+      -78.23673029
     ],
-    "facing": 328,
-    "distance": 188,
-    "rise": 0.48,
-    "lookUp": 5.6
+    "facing": 90,
+    "distance": 260,
+    "rise": 0.168,
+    "lookUp": 4.8
   },
   "walk": {
     "at": [
-      40.00007492,
-      -78.23405664
+      39.9995521,
+      -78.23785604
     ],
-    "facing": 349,
-    "rise": -0.08
+    "facing": 87,
+    "rise": -0.03
   },
   "landmarks": [
+    {
+      "id": "w49582359",
+      "name": "Lincoln Highway signs by the restaurants",
+      "facing": 90
+    },
     {
       "id": "w152998490",
       "name": "Gateway Travel Plaza",
       "facing": 338
-    },
-    {
-      "id": "w734028931",
-      "name": "Crawford's Museum & Gift Shop",
-      "facing": 146
     },
     {
       "id": "w792978590",
@@ -187,9 +193,9 @@
       "facing": 326
     },
     {
-      "id": "w153002356",
-      "name": "Pizza Hut",
-      "facing": 224
+      "id": "w153005173",
+      "name": "Sheetz fuel canopy",
+      "facing": 350
     },
     {
       "id": "w153105310",
