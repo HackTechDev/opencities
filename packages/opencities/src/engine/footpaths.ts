@@ -3,6 +3,7 @@ import type { Ground } from "./hills.ts";
 import { KINDS } from "./footpath-kinds.mjs";
 import { unpack } from "./garden-kinds.mjs";
 import { BESIDE } from "./paved.ts";
+import { drape } from "./explore/drape.ts";
 import { inPit, type Pit } from "./pit.ts";
 import { fog, rained, sunlight } from "./shaders.ts";
 
@@ -124,7 +125,69 @@ export function* layCell(cell: Cell, ground: Ground, open: (x: number, z: number
       else if (!open((t[0].x + t[1].x + t[2].x) / 3, (t[0].y + t[1].y + t[2].y) / 3)) index.push(id(t[0]), id(t[1]), id(t[2]));
     }
   }
-  return { position, about, index };
+  // A strip can cross a convex patch of ground between its regular samples.
+  // Refine only where the ground rises more than 15 mm above a triangle,
+  // leaving the shader's existing 20 mm lift as clearance. Reuse edge
+  // midpoints on both adjoining triangles, so their boundaries stay joined.
+  const fine: number[] = [], midpoints = new Map<string, number>(), sag = 0.015;
+  const minimum = 0.12 ** 2, limit = 10, original = position.length / 3, adaptiveBudget = index.length / 3 * 8 + 256;
+  let checked = 0, needsDrape = false;
+  const point = (a:number,b:number,c?:number) => {
+    const n = c === undefined ? 2 : 3, x = (position[a*3] + position[b*3] + (c === undefined ? 0 : position[c*3]))/n,
+      y = (position[a*3+1] + position[b*3+1] + (c === undefined ? 0 : position[c*3+1]))/n,
+      z = (position[a*3+2] + position[b*3+2] + (c === undefined ? 0 : position[c*3+2]))/n;
+    return { x, z, y, ground: ground(x+cell.x,z+cell.z) };
+  };
+  const add = (p:ReturnType<typeof point>, a:number,b:number,c?:number) => {
+    const i = position.length/3, n = c === undefined ? 2 : 3;
+    position.push(p.x,p.ground,p.z);
+    for(let k=0;k<4;k++) about.push((about[a*4+k]+about[b*4+k]+(c===undefined?0:about[c*4+k]))/n);
+    return i;
+  };
+  const length2 = (a:number,b:number) => (position[a*3]-position[b*3])**2+(position[a*3+2]-position[b*3+2])**2;
+  coarse: for(let i=0;i<index.length;i+=3) {
+    const todo:[[number,number,number],number][] = [[[index[i],index[i+1],index[i+2]],0]];
+    while(todo.length) {
+      if(++checked % 256===0) yield;
+      if(ground.folds && checked>adaptiveBudget) {needsDrape=true;break coarse;}
+      const [t,depth]=todo.pop()!, [a,b,c]=t;
+      const span=[length2(a,b),length2(b,c),length2(c,a)];
+      if(depth>=limit || Math.max(...span)<=minimum) {
+        if(ground.folds && [point(a,b),point(b,c),point(c,a),point(a,b,c)].some(p=>p.ground-p.y>sag)) {needsDrape=true;break coarse;}
+        fine.push(a,b,c);continue;
+      }
+      let most=sag, edge=-1, midpoint:ReturnType<typeof point>|undefined;
+      for(let k=0;k<3;k++) {
+        const p=point(t[k],t[(k+1)%3]),rise=p.ground-p.y;
+        if(span[k]>minimum && rise>most) {most=rise;edge=k;midpoint=p;}
+        else if(span[k]<=minimum && rise>sag && ground.folds) {needsDrape=true;break coarse;}
+      }
+      if(edge>=0 && midpoint) {
+        const u=t[edge],v=t[(edge+1)%3],w=t[(edge+2)%3],key=u<v?u+","+v:v+","+u;
+        let m=midpoints.get(key);
+        if(m===undefined) {m=add(midpoint,u,v);midpoints.set(key,m);}
+        todo.push([[u,m,w],depth+1],[[m,v,w],depth+1]);
+        continue;
+      }
+      // A small ridge can stand inside a face rather than on an edge.
+      const center=point(a,b,c);
+      if(center.ground-center.y>sag) {
+        const m=add(center,a,b,c);
+        todo.push([[a,b,m],depth+1],[[b,c,m],depth+1],[[c,a,m],depth+1]);
+      } else fine.push(a,b,c);
+    }
+  }
+  // A particularly sharp terrain fold can outlast the bounded midpoint
+  // refinement. For those rare cells reuse the road renderer's exact
+  // fold-cutting routine, on the original coarse mesh in world coordinates.
+  if(needsDrape && ground.folds) {
+    position.length=original*3;about.length=original*4;
+    for(let i=0;i<position.length;i+=3) {position[i]+=cell.x;position[i+2]+=cell.z;}
+    yield* drape({position,index},[[about,4]],ground.folds);
+    for(let i=0;i<position.length;i+=3) {position[i]-=cell.x;position[i+2]-=cell.z;}
+    return {position,about,index};
+  }
+  return { position, about, index: fine };
 }
 
 const vertex = /* glsl */ `
