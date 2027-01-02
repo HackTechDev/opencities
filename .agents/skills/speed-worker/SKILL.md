@@ -5,6 +5,10 @@ description: Check, join, inspect or disconnect this Mac as an OpenCities automa
 
 # Lend this Mac for speed tests
 
+**Before joining or upgrading**, confirm that #1958 merged and maintainers
+recorded a successful offline second-Mac rehearsal. Otherwise stop before
+installation. Volunteers do not need to rehearse or change their sign-in.
+
 Use only on the developer's own Apple silicon Mac, plugged in, from a clean,
 reviewed checkout of current `main`. Never run these commands from a pull
 request. Use the developer's own stable `gh` 2+ sign-in with write

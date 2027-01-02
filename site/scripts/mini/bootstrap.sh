@@ -13,7 +13,7 @@ tar --no-same-owner --no-same-permissions -xf worker.tar
 # The bundle is flat except for mini/. Reject links and unexpected subdirectories.
 shopt -s dotglob nullglob
 for file in . ./* ./mini/*; do
-  metadata=$(stat -f '%u %Mp%Lp %l' "$file")
+  metadata=$(stat -f '%u %Mp%03Lp %l' "$file")
   read -r owner mode links <<< "$metadata"
   if [[ -L $file || $owner != 0 ]] || (( 8#$mode & 06022 )); then
     echo "Unsafe staged ownership or permissions: $file" >&2

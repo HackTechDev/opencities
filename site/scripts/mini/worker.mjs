@@ -135,7 +135,7 @@ export function drift(config, read) {
 }
 
 export function pollStatus(timer, config, has, plugged, free) {
-  if (!config) return has("offline") ? "Offline" : `Legacy: ${timerStatus(timer)}`;
+  if (!config) return has("offline") ? "Offline" : timerStatus(timer);
   const stop = blocked(config, has);
   if (stop) return stop;
   const state = timerStatus(timer);
@@ -167,7 +167,7 @@ function status() {
   const { bavail, bsize } = statfsSync(box);
   const power = run("/usr/bin/pmset", "-g", "batt").split("\n")[0];
   let reason = pollStatus(timer, config, (file) => existsSync(join(box, file)), power.startsWith("Now drawing from 'AC Power'"), bavail * bsize);
-  if (reason === "Polling" && !existsSync(config.gh)) reason = "Missing gh; rejoin with a stable path";
+  if (config && reason === "Polling" && !existsSync(config.gh)) reason = "Missing gh; rejoin with a stable path";
   const result = {
     installed: true, revision: config?.revision ?? null, machine: config?.machine ?? "mac-mini", reference: config?.reference ?? true,
     role: config?.role ?? "legacy", account: run("id", "-un", "ocspeed"), capabilities: config?.capabilities ?? null,

@@ -1,6 +1,10 @@
 # OpenCities Dev Worker on a Mac
 
-> **Until the second-Mac rehearsal passes:** On the original Mac do not run
+> **Rollout, not merge, waits for rehearsal.** Maintainers must record a
+> successful [offline rehearsal](../.agents/skills/rehearse-mac-worker/SKILL.md)
+> before installing on a volunteer Mac or upgrading the original Mac.
+> Volunteers keep their own sign-in and do not run the rehearsal.
+> Until then, on the original Mac do not run
 > `join mac-mini`, `leave`, `rollback`, `uninstall` or this change's `setup.sh`
 > or `remove.sh`. Keep `~/opencities/tools` and `~/opencities/main`. Never run
 > an older checkout's `setup.sh` with a real sign-in on another Mac: it starts polling.
@@ -57,7 +61,10 @@ AC power. If the lock says `unknown`, check status as the operator.
    ```
 
    Replace `OPERATOR` with that name. Do not remove the old tools or main
-   folders. The upgrade waits for `~/opencities/tools/lock` in the operator's
+   folders. Upgrade and rollback drain the timer before waiting for the
+   shared lock. If that wait fails, the timer stays offline; resolve the
+   blocker and retry the same operation. The upgrade waits for
+   `~/opencities/tools/lock` in the operator's
    home, keeps `state/` and saves the first programs and timer in `previous/`.
    As the operator, verify status, `ocspeed`, reference `true`, the ten-minute
    timer and the next turn. Only this Mac should poll or write daily history.
@@ -70,7 +77,9 @@ AC power. If the lock says `unknown`, check status as the operator.
    Join and rollback recognize a dead poller, including a reused process
    number. An empty lock can be a manual test. After ten minutes the installer
    stops and asks you to check. Retry when the test ends. If the lock was
-   abandoned, restart the Mac and retry: only a pre-boot empty lock is cleared.
+   abandoned, restart the Mac and retry. An empty `fetch-pid` can mean the
+   poller is still starting. Like an empty directory, it is safe to reclaim
+   only after a reboot. Never delete a malformed marker by hand.
 4. Only for an explicit uninstall, leave and then run
    `bash site/scripts/mini/worker.sh uninstall`. This invokes `remove.sh` and
    deletes the test account, rule, timer, local results and backup, not the

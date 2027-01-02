@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { checkAsset, drift, identity, installation, lockStatus, pollStatus, timerStatus } from "../scripts/mini/worker.mjs";
 import { tool } from "../scripts/mini/github.mjs";
 import { bundle, sha256 } from "../scripts/mini/bundle.mjs";
-import { another, recordTurn, retry } from "../scripts/mini/fetch.mjs";
+import { another, locked, recordTurn, retry } from "../scripts/mini/fetch.mjs";
 import { measure, ready } from "../scripts/mini/power.mjs";
 
 const disk = () => ({ bavail: 8e6, bsize: 1000 }), ac = () => true;
@@ -37,10 +37,12 @@ test("bootstrap drops archived ownership and permissions before trusting any ext
       case $fault in link) ln -s start.sh mini/link ;; hard) ln mini/start.sh mini/hard ;; esac
     }
     stat() {
-      local owner=0 mode=644 links=1
+      local owner=0 mode=644 special=0 links=1
       if [[ $3 == *start.sh ]]; then
-        case $fault in owner) owner=501 ;; mode) mode=664 ;; setid) mode=755; if [[ $2 == *%Mp%Lp* ]]; then mode=4755; fi ;; hard) links=2 ;; esac
+        case $fault in owner) owner=501 ;; mode) mode=664 ;; setid) special=4; mode=755 ;; short) special=4; mode=55 ;; hard) links=2 ;; esac
       fi
+      if [[ $2 == *%03Lp* ]]; then printf -v mode '%03d' "$mode"; fi
+      if [[ $2 == *%Mp* ]]; then mode=$special$mode; fi
       echo "$owner $mode $links"
     }
     set -- install operator "$PWD" gh volunteer ${"a".repeat(40)} ${"b".repeat(64)} ${"c".repeat(64)}
@@ -48,7 +50,7 @@ test("bootstrap drops archived ownership and permissions before trusting any ext
   const ok = run("none");
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /reached/);
-  for (const fault of ["owner", "mode", "setid", "link", "hard"]) {
+  for (const fault of ["owner", "mode", "setid", "short", "link", "hard"]) {
     const result = run(fault);
     assert.notEqual(result.status, 0, fault);
     assert.doesNotMatch(result.stdout, /reached/);
@@ -75,6 +77,8 @@ test("a serialized installer waits for active tests and reclaims stale markers a
   writeFileSync(join(lock, "fetch-pid"), "123");
   for (const node of ["/opt/homebrew/bin/node", "/Library/OpenCitiesSpeed/node"])
     assert.equal(take(`123 ${node} /Library/OpenCitiesSpeed/fetch/mini/fetch.mjs`), 42, "poller still holds it");
+  for (const path of ["fetch.mjs", "./fetch.mjs", "site/scripts/mini/fetch.mjs", "--trace-warnings ./my tools/fetch.mjs"])
+    assert.equal(take(`123 node ${path}`), 42, path);
   assert.equal(take("456 /bin/other"), 0, "dead poller after leave");
   mkdirSync(lock);
   writeFileSync(join(lock, "fetch-pid"), "123");
@@ -103,6 +107,23 @@ test("empty manual locks survive this boot but an interrupted mkdir from a previ
   assert.ok(existsSync(lock));
   assert.equal(take("900"), 0, "no manual job survived the reboot");
   assert.ok(!existsSync(lock));
+  mkdirSync(lock);
+  writeFileSync(join(lock, "fetch-pid"), "");
+  assert.equal(take("1700"), 42, "poller may still be writing its PID");
+  assert.equal(take("900"), 0, "interrupted PID write before reboot");
+});
+
+test("the poller recovers a pre-boot empty PID but never steals a fresh or malformed marker", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "worker-pid-")), lock = join(dir, "lock"), pid = join(lock, "fetch-pid");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(lock);
+  writeFileSync(pid, "bad");
+  assert.throws(() => locked(lock), /Invalid poller lock/);
+  writeFileSync(pid, "");
+  assert.equal(locked(lock), false);
+  utimesSync(pid, 1, 1);
+  assert.equal(locked(lock), true);
+  assert.equal(readFileSync(pid, "utf8"), String(process.pid));
 });
 
 test("the rehearsal gh serves empty queues to both timers and refuses dispatch", (t) => {
@@ -151,7 +172,7 @@ test("an interrupted rollback leaves inspect able to recover for the named opera
     owned() { [[ -e $1 ]]; }
     dscl() { echo "ocspeed 478"; }
     id() { echo 478; }
-    account() { :; }; drain() { :; }; take_lock() { :; }
+    account() { :; }; drain() { drained=true; }; take_lock() { [[ $drained == true ]]; }
     restore() { [[ ! -e $RULE && $(cat "$BOX/installing") == "developer 478" ]] && exit 42; exit 1; }`;
   assert.equal(fixture(`${init}\nrollback`, box, "developer", "rollback").status, 42);
   const inspect = (agent, action) => fixture(`${init}\ninspect; $partial`, box, agent, action).status;
@@ -165,6 +186,8 @@ test("status and the poller require both installation markers and AC power", () 
   const markers = (missing) => (file) => file !== "offline" && file !== missing;
   const report = (plugged = true, free = 8e9) => pollStatus(ok, mini, markers(), plugged, free);
   assert.equal(report(), "Polling");
+  assert.equal(pollStatus(ok, null, markers()), "Polling", "restored legacy timer");
+  assert.equal(pollStatus(ok, null, () => true), "Offline");
   for (const marker of ["incumbent", "checked"]) {
     assert.notEqual(pollStatus(ok, mini, markers(marker), true, 8e9), "Polling");
     assert.equal(ready(mini, markers(marker), ac, disk), false);
@@ -238,7 +261,7 @@ test("account accepts the native hidden attribute and a missing authority, not a
 
 test("stage and smoke the pinned binary before waiting for the lock, draining or replacing", () => {
   const plan = (kind) => execFileSync("/bin/bash", [setup, "dry-run", kind], { encoding: "utf8" }).trim().split("\n");
-  assert.deepEqual(plan("upgrade"), ["stage_files", "inspect_install", "provision", "smoke_node", "take_lock", "drain", "replace", "probe", "finish"]);
+  assert.deepEqual(plan("upgrade"), ["stage_files", "inspect_install", "provision", "smoke_node", "drain", "take_lock", "replace", "probe", "finish"]);
   assert.ok(!plan("new").includes("drain"));
   const smoke = (version, arch) => fixture(`
     version=$1; arch=$2

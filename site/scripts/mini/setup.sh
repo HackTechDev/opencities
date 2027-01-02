@@ -190,33 +190,39 @@ smoke_node() {
 
 take_lock() {
   if ! $standing; then return; fi
-  local path="$home/opencities/tools/lock" pid command boot changed
+  local path="$home/opencities/tools/lock" pid command boot changed marker
   operator test -w "$home/opencities/tools" || fail "Missing shared lock directory."
   echo "Waiting for the shared test lock."
   until operator mkdir "$path" 2>/dev/null; do
     operator test -d "$path" || fail "Cannot create the shared lock."
     # shlock serializes installers, so only an interrupted one can have left this marker.
-    if operator test -f "$path/fetch-pid"; then
+    if operator test -f "$path/fetch-pid" && operator test -s "$path/fetch-pid"; then
       pid=$(operator cat "$path/fetch-pid") || continue
       [[ $pid =~ ^[1-9][0-9]*$ ]] || fail "Invalid poller lock."
       # A PID may belong to something else after a restart. A failed process listing isn't proof of exit.
-      command=$(ps -axww -o pid=,command= | awk -v pid="$pid" '$1 == pid {print $2, $3}')
-      if [[ $command != */node\ "$BOX/fetch/mini/fetch.mjs" && $command != "node $BOX/fetch/mini/fetch.mjs" ]]; then
+      command=$(ps -axww -o pid=,command= | awk -v pid="$pid" '$1 == pid {print $0}')
+      if [[ ! $command =~ [/[:space:]]node[[:space:]](.*[/[:space:]])?fetch\.mjs([[:space:]]|$) ]]; then
         # A later poller may already have replaced the dead one's marker.
         [[ $(operator cat "$path/fetch-pid") == "$pid" ]] || continue
         operator rm "$path/fetch-pid" || continue
         operator rmdir "$path" || fail "Unexpected shared lock contents."
         continue
       fi
-    elif operator test -f "$path/install"; then
+    elif operator test -f "$path/install" && ! operator test -e "$path/fetch-pid"; then
       break
     else
       # Manual jobs also use empty directories. Age alone never proves a job has stopped.
-      changed=$(operator stat -f %m "$path") || continue
+      marker=$path
+      if operator test -f "$path/fetch-pid"; then marker="$path/fetch-pid"; fi
+      changed=$(operator stat -f %m "$marker") || continue
       boot=$(sysctl -n kern.boottime | awk '{print $4}')
       boot=${boot%,}
       [[ $boot =~ ^[0-9]+$ && $changed =~ ^[0-9]+$ ]] || fail "Cannot date shared lock."
       if (( changed < boot )); then
+        if [[ $marker != "$path" ]]; then
+          if operator test -s "$marker"; then continue; fi
+          operator rm "$marker" || continue
+        fi
         operator rmdir "$path" || fail "Unexpected shared lock contents."
         continue
       fi
@@ -282,7 +288,8 @@ finish() {
 
 steps() {
   local sequence=(stage_files inspect_install provision smoke_node)
-  if $existing; then sequence+=(take_lock drain); fi
+  # A still-loaded timer could replace a stale PID while we reclaim its lock.
+  if $existing; then sequence+=(drain take_lock); fi
   sequence+=(replace probe finish)
   for step in "${sequence[@]}"; do
     if [[ $action == dry-run ]]; then echo "$step"; else "$step"; fi
@@ -301,8 +308,8 @@ rollback() {
   [[ -f $BOX/previous/complete ]] || fail "No previous installation."
   account
   if [[ -f $BOX/previous/timer ]]; then standing=true; fi
-  take_lock
   drain
+  take_lock
   echo "$AGENT $(id -u "$T")" > "$BOX/installing.new"
   mv "$BOX/installing.new" "$BOX/installing"
   rm -f "$RULE"

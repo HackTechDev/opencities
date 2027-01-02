@@ -4,7 +4,8 @@
 //   node fetch.mjs            one turn: the daily round of main if due, otherwise the next pull request
 //   node fetch.mjs --check    says whether everything it needs works, and times nothing
 import { execFile, spawn, spawnSync } from "node:child_process";
-import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { uptime } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { clean } from "../speed-result.mjs";
@@ -100,10 +101,22 @@ export function roundOf(answer, commit) {
 }
 
 /** One test at a time, also with the ones that people start. A lock that this program left behind when it was stopped goes. */
-function locked() {
-  const LOCK = lock();
+export function locked(LOCK = lock()) {
   const by = join(LOCK, "fetch-pid");
-  if (existsSync(by)) { try { process.kill(Number(readFileSync(by, "utf8")), 0); } catch { rmSync(LOCK, { recursive: true }); } }
+  if (existsSync(by)) {
+    const pid = readFileSync(by, "utf8");
+    if (!pid) {
+      // An interrupted write is indistinguishable from a live one until reboot.
+      if (statSync(by).mtimeMs >= Date.now() - uptime() * 1000 - 1000) return false;
+    } else {
+      if (!/^[1-9]\d*$/.test(pid)) throw new Error("Invalid poller lock");
+      try { process.kill(Number(pid), 0); return false; }
+      catch (error) { if (error.code !== "ESRCH") throw error; }
+    }
+    if (readFileSync(by, "utf8") !== pid) return false;
+    rmSync(by);
+    rmdirSync(LOCK);
+  }
   try { mkdirSync(LOCK); } catch { return false; }
   writeFileSync(by, String(process.pid));
   return true;
