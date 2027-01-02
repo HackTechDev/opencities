@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { LOOKS } from "./bird-looks.ts";
 import { birdPaint, LOW, squirrelPaint } from "./bird-paint.ts";
-import { type Grass, type Land, type Place, seatsOf, type Spot, type Things } from "./bird-seats.ts";
+import { type Grass, type Land, type Place, seatsOf, type Spot, type Things, type Wires } from "./bird-seats.ts";
 import { birdShape, type Measures } from "./bird-shape.ts";
-import { type Habit, habitOf, membersOf, pick, type Seat } from "./bird-ways.ts";
+import { away, birdDay, type Habit, habitOf, membersOf, pick, type Seat, staysOf, type Where } from "./bird-ways.ts";
 import type { World } from "./collide.ts";
 import type { Roads } from "./roads.ts";
 import { SQUIRRELS, squirrelShape } from "./squirrel.ts";
@@ -78,17 +78,21 @@ const patch = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: fa
   fragmentShader: "varying vec2 vAt; varying float vDark; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, vDark * (1.0 - smoothstep(0.25, 1.0, length(vAt)))); }" });
 
 /** Birds and squirrels around someone who roams. Each visitor sees their own, so nothing is sent to anybody. `small` is for phones. */
-export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor" | "push" | "bridge" | "brim">, roads: Pick<Roads, "edge">, things: Things, uniforms: Record<string, THREE.IUniform>, land: Land, small: boolean, animals: Animals, grass?: Grass, /** How high the blades of a lawn stand over a spot. */ turf: (x: number, z: number) => number = () => 0) {
-  const seats = seatsOf(world, roads, things, land, grass), materials: THREE.Material[] = [], own = <T extends THREE.Material>(m: T) => { materials.push(m); return m; };
+export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor" | "push" | "bridge" | "brim">, roads: Pick<Roads, "edge">, things: Things, uniforms: Record<string, THREE.IUniform>, land: Land, small: boolean, animals: Animals, grass?: Grass, /** How high the blades of a lawn stand over a spot. */ turf: (x: number, z: number) => number = () => 0, /** Where the place is, and the time of the year that the visitor chose, as "03-22". Null or "" is today. Birds that fly south are away in winter. */ calendar?: { where?: Where; day: () => string | null }, wires?: Wires) {
+  const seats = seatsOf(world, roads, things, land, grass, wires), materials: THREE.Material[] = [], own = <T extends THREE.Material>(m: T) => { materials.push(m); return m; };
   let read = false, built = false;
 
   const birds = animals.birds.map(([id, n]) => { const way = id === "chicken" ? "chicken" : LOOKS[id].way; return { id, n, habit: habitOf(id, way), way }; });
-  /** The birds that may turn up for one kind of flock, by day or by night. */
-  const may = (slot: Flock["slot"], night: boolean) => birds.filter(({ habit, way }) => (slot === "sky" ? Boolean(habit.sky) && !night : slot === "night" ? way === "owl" && (night || habit.out === "both") : !habit.sky && way !== "owl" && (!night || habit.out === "both"))).map(({ id, n }) => [id, n] as const);
-  const lists = [false, true].map((night) => ({ land: may("land", night), sky: may("sky", night), night: may("night", night) }));
+  const stays = staysOf(calendar?.where), today = () => birdDay(calendar?.day());
+  let day = stays.size ? today() : "";
+  /** The birds that may turn up for one kind of flock, by day or by night, now or at any time of the year. */
+  const may = (slot: Flock["slot"], night: boolean, always = false) => birds.filter(({ id, habit, way }) => (always || !away(stays, id, day)) && (slot === "sky" ? Boolean(habit.sky) && !night : slot === "night" ? way === "owl" && (night || habit.out === "both") : !habit.sky && way !== "owl" && (!night || habit.out === "both"))).map(({ id, n }) => [id, n] as const);
+  const listed = (always = false) => [false, true].map((night) => ({ land: may("land", night, always), sky: may("sky", night, always), night: may("night", night, always) }));
+  let lists = listed();
   /** Birds that gather where people see them, and birds of the water. Without these, small birds high in the trees would take most of the turns. */
   const some = (which: (h: Habit) => boolean) => lists.map(({ land }) => land.filter(([id]) => which(birds.find((b) => b.id === id)!.habit)));
-  const crowds = some(({ many: [least, most], seats: { ground = 0, lawn = 0, tree = 0 } }) => most > 2 && ground + lawn > tree && least > 0), swimmers = some(({ seats: { water = 0, shore = 0 } }) => water + shore > 4);
+  const sorted = () => [some(({ many: [least, most], seats: { ground = 0, lawn = 0, tree = 0 } }) => most > 2 && ground + lawn > tree && least > 0), some(({ seats: { water = 0, shore = 0 } }) => water + shore > 4)] as const;
+  let [crowds, swimmers] = sorted();
   const wetNear = () => Array.from({ length: 10 }, (_, i) => seats.wet(me.x + Math.sin(i * 2.4) * (15 + i * 7), me.z + Math.cos(i * 2.4) * (15 + i * 7))).some(Boolean);
 
   type Row = { measures: Measures; paint: THREE.Material; far: ReturnType<typeof many>; near?: ReturnType<typeof many> };
@@ -104,8 +108,10 @@ export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "fl
   };
   const nearOf = (id: string, row: Row) => { if (!row.near && !built) { built = true; row.near = many(scene, birdShape(id, LOOKS[id], false).geometry, row.paint, small ? 8 : 20); } return row.near?.ready ? row.near : row.far; };
 
+  /** Every bird of the year, so that a flock is ready for those who come back in spring. */
+  const year = stays.size ? listed(true) : lists;
   const flock = (slot: Flock["slot"], i: number): Flock => ({ id: "", habit: null!, birds: [], on: false, wait: i * 0.05, stay: 0, ring: { x: 0, y: 0, z: 0, r: 20, way: 1, at: 0 }, left: 0, gone: false, fled: -99, slot });
-  const flocks = [...Array.from({ length: small ? 8 : 17 }, (_, i) => flock("land", i)), ...Array.from({ length: small ? 1 : 3 }, (_, i) => flock("sky", i)), ...Array.from({ length: small ? 1 : 2 }, (_, i) => flock("night", i))].filter(({ slot }) => lists[0][slot].length || lists[1][slot].length);
+  const flocks = [...Array.from({ length: small ? 8 : 17 }, (_, i) => flock("land", i)), ...Array.from({ length: small ? 1 : 3 }, (_, i) => flock("sky", i)), ...Array.from({ length: small ? 1 : 2 }, (_, i) => flock("night", i))].filter(({ slot }) => year[0][slot].length || year[1][slot].length);
   const squirrels: Squirrel[] = animals.squirrel ? Array.from({ length: small ? 3 : 7 }, () => ({ ...spot(), on: false, yaw: 0, hop: 0, go: 0, wait: 0, up: 0, flee: false, seed: Math.random(), tree: { x: 0, z: 0, r: 0.2, tall: 5 } })) : [];
   const nuts = animals.squirrel && many(scene, squirrelShape(SQUIRRELS[animals.squirrel]), own(squirrelPaint(uniforms)), squirrels.length);
   const shadows = many(scene, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), own(patch()), small ? 60 : 140, 12);
@@ -114,6 +120,8 @@ export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "fl
   pose.rotation.order = "YXZ";
   let time = 0, tick = 0, seen = 0, scares: readonly Scare[] = [], me: Spot = spot();
   const inView = (x: number, y: number, z: number, r = 1) => { ball.center.set(x, y, z); ball.radius = r; return frustum.intersectsSphere(ball); };
+  /** How far to a side the picture reaches: a phone held upright shows less. */
+  const side = small ? 0.3 : 0.6;
   /** Which way someone looks, and how fast they go. */
   let ahead = 0, pace = 0, calls = false;
   /** The meters left to whoever is nearest. Someone who comes fast counts as nearer, by up to 12 times `early` meters. */
@@ -131,12 +139,15 @@ export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "fl
   const beyond = (b: Spot, away: Spot) => Math.atan2(b.x - away.x, b.z - away.z);
   /** Somewhere for a flock between two distances from someone. `hidden` asks for a spot out of sight, and `high` for one off the ground. */
   const landing = (id: string, habit: Habit, count: number, near: number, far: number, hidden: boolean, high = false, /** The way to look, such as away from somebody, and how far to both sides. */ off?: number, aside = 1.2, /** Only on the ground or on water. */ low = false): { places: Place[]; seat: Seat } | null => {
-    const seat = pick(Object.entries(habit.seats).filter(([s]) => !low || LOW_SEATS.has(s)).map(([s, n]) => [s as Seat, high && (s === "roof" || s === "tree" || s === "lamp") ? n * 3 : n] as const)), wide = rows.get(id)?.measures.tip ?? 0.3;
+    const options = Object.entries(habit.seats).filter(([s]) => !low || LOW_SEATS.has(s)).map(([s, n]) => [s as Seat, high && (s === "roof" || s === "tree" || s === "lamp") ? n * 3 : n] as const);
+    if (!low && habit.wire && wires?.(me.x, me.z, Math.max(45, far)).length) options.push(["wire", habit.wire * (uniforms.uNight.value > 0.28 ? 3 : 1)]);
+    const seat = pick(options), wide = rows.get(id)?.measures.tip ?? 0.3;
     if (!seat) return null;
     // Water and its edges are rare, so it looks for them in more spots.
-    for (let k = seat === "shore" || seat === "water" ? 10 : seat === "lawn" ? 4 : 2; k > 0; k--) {
+    for (let k = seat === "shore" || seat === "water" ? 10 : low ? 9 : seat === "lawn" ? 4 : 2; k > 0; k--) {
       // More of them close by than an even spread would give.
-      const a = off === undefined ? Math.random() * TAU : off + between(-aside, aside), d = between(near, far), places = seats.find(seat, me.x + Math.sin(a) * d, me.z + Math.cos(a) * d, count, wide, taken);
+      // In front of someone, first to one side or the other: the camera is behind them, and they hide what is straight ahead. From a narrow sidewalk, that is across the street.
+      const a = off === undefined ? Math.random() * TAU : off + (low && k > 1 ? (Math.random() < 0.5 ? -1 : 1) * between(0.2, aside) : between(-aside, aside)), d = low && k > 1 && k < 6 ? between(far, far * 2) : between(near, far), places = seats.find(seat, me.x + Math.sin(a) * d, me.z + Math.cos(a) * d, count, wide, taken);
       if (!places || places.some((p) => room(p) < habit.shy + 2) || (hidden && d < TINY && places.some((p) => inView(p.x, p.y, p.z, 1.5)))) continue;
       return { places, seat: places[0].stem ? "stem" : seat };
     }
@@ -222,7 +233,7 @@ export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "fl
     return false;
   };
   /** Whether a flock, or more, is on the ground in front of someone, near enough to see it well. */
-  const company = (most = 1) => flocks.filter((l) => l.on && l.slot === "land" && !l.gone && l.birds.some((b) => LOW_SEATS.has(b.seat) && Math.hypot(b.home.x - me.x, b.home.z - me.z) < 14 && Math.abs(turned(ahead, Math.atan2(b.home.x - me.x, b.home.z - me.z))) < 0.7)).length >= most;
+  const company = (most = 1) => flocks.filter((l) => l.on && l.slot === "land" && !l.gone && l.birds.some((b) => { const off = Math.abs(turned(ahead, Math.atan2(b.home.x - me.x, b.home.z - me.z))); return LOW_SEATS.has(b.seat) && Math.hypot(b.home.x - me.x, b.home.z - me.z) < 27 && off > 0.1 && off < side + 0.1; })).length >= most;
   /** Someone came too near, or it is time to look elsewhere. */
   const leave = (l: Flock, away: Scare | null) => {
     l.stay = between(25, 80);
@@ -241,7 +252,7 @@ export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "fl
     // Not so far that nobody can follow them, and back to where someone stands still.
     const joins = !away && pace < 2 && !company();
     for (let k = 0; k < 4; k++) {
-      const place = joins && k < 2 ? landing(l.id, l.habit, l.birds.length, 5, 12, false, false, ahead, 0.45, true) : landing(l.id, l.habit, l.birds.length, away ? 12 : 8, away ? 45 : 40, false, Boolean(away), away && k < 3 ? beyond(l.birds[0], away) : undefined);
+      const place = joins && k < 2 ? landing(l.id, l.habit, l.birds.length, 5, 13, false, false, ahead, side, true) : landing(l.id, l.habit, l.birds.length, away ? 12 : 8, away ? 45 : 40, false, Boolean(away), away && k < 3 ? beyond(l.birds[0], away) : undefined);
       if (!place) continue;
       if (settle(l, l.birds, place, away, (b) => lateness(b, away))) return;
     }
@@ -288,7 +299,7 @@ export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "fl
     }
     // The first few are on the ground in front of whoever arrives. Later more turn up ahead of someone who walks, or they would only ever pass the same ones.
     const i = flocks.indexOf(l), first = early && (l.id === "chicken" || (i < 5 && !company(2)));
-    const place = first ? landing(l.id, habit, birds.length, 5, 13, false, false, ahead, 0.45, true) : early ? landing(l.id, habit, birds.length, 5, 40, false) : pace > 4 && i % 2 ? landing(l.id, habit, birds.length, TINY, 95, true, false, ahead, 0.5) : landing(l.id, habit, birds.length, 24, 80, true);
+    const place = first ? landing(l.id, habit, birds.length, 5, 13, false, false, ahead, side, true) : early ? landing(l.id, habit, birds.length, 5, 40, false) : pace > 4 && i % 2 ? landing(l.id, habit, birds.length, TINY, 95, true, false, ahead, 0.5) : landing(l.id, habit, birds.length, 24, 80, true);
     // Another kind may like it better here.
     if (!place) { if (Math.random() < 0.34) l.birds = []; return; }
     birds.length = Math.min(birds.length, place.places.length);
@@ -299,6 +310,10 @@ export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "fl
   const flockStep = (l: Flock, dt: number, night: boolean) => {
     const { habit, birds } = l, first = birds[0], far = Math.hypot(first.x - me.x, first.z - me.z), sleeps = night ? habit.out === undefined : habit.out === "night";
     if (far > (habit.sky ? SKY : GONE) || (l.gone && first.t > 0.97) || (sleeps && (far > 60 || !inView(first.x, first.y, first.z, 4)))) { l.on = false; l.birds = []; l.wait = between(0.5, 4); return; }
+    if (wires && birds.some((b) => b.how === "stand" && b.home.present?.() === false)) {
+      leave(l, null);
+      if (birds.some((b) => b.how === "stand" && b.seat === "wire")) { l.on = false; l.birds = []; l.wait = 0.5; return; }
+    }
     if (l.left > 0) {
       l.left -= dt; l.ring.at += ((l.ring.way * habit.fast) / l.ring.r) * dt;
       if (l.left <= 0) {
@@ -383,7 +398,7 @@ export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "fl
     const { habit } = l, ease = (k: number) => Math.min(1, dt * k), tip = rows.get(b.id)?.measures.tip ?? 0.3, chick = b.id === "chick";
     if (b.how === "fly") b.t += dt / b.secs;
     b.fold = Math.min(1, b.fold + dt * 4.5); b.bank += -b.bank * ease(8); b.beat = Math.max(0, b.beat);
-    const perched = b.seat === "roof" || b.seat === "tree" || b.seat === "lamp" || b.seat === "stem", owl = l.slot === "night";
+    const perched = b.seat === "roof" || b.seat === "tree" || b.seat === "lamp" || b.seat === "stem" || b.seat === "wire", owl = l.slot === "night";
     // No two hold themselves alike: some stand tall, some lie low, and every other one on a roof rests on its belly for a while.
     const rests = b.seat === "roof" && b.how === "stand" && !owl && Math.sin(time * 0.05 + b.seed * 40) > 0;
     b.pitch += ((perched && b.seat !== "stem" ? ((b.seed * 7.3) % 1) * 0.34 - (rests ? 0.2 : 0.1) : 0) - b.pitch) * ease(rests ? 2 : 8);
@@ -475,7 +490,7 @@ export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "fl
     for (const l of flocks) if (l.on) for (const b of l.birds) {
       const row = rows.get(b.id); if (!row || !inView(b.x, b.y, b.z, 1.2)) continue;
       const away = Math.hypot(b.x - me.x, b.y - me.y, b.z - me.z), { tip, belly } = row.measures, stands = b.how === "stand", swims = b.seat === "water" && (stands || (b.how === "fly" && b.t < 0)), high = stands && (b.seat === "lawn" || b.seat === "ground" || b.seat === "shore") ? turf(b.x, b.z) : 0;
-      if (away < 45 && !swims && b.how !== "wheel" && b.seat !== "tree" && b.seat !== "lamp" && b.seat !== "stem") shade(b.x, b.y, b.z, (stands ? b.y : seats.under(b.x, b.y, b.z)) + high * 0.5, 0.12 + tip * 0.65);
+      if (away < 45 && !swims && b.how !== "wheel" && b.seat !== "tree" && b.seat !== "lamp" && b.seat !== "stem" && b.seat !== "wire") shade(b.x, b.y, b.z, (stands ? b.y : seats.under(b.x, b.y, b.z)) + high * 0.5, 0.12 + tip * 0.65);
       // A small bird would drown in the blades, so it stands higher in them, up to its belly.
       b.lift += (Math.max(0, high * 0.9 - belly) - b.lift) * Math.min(1, dt * 6);
       const hops = stands && b.hop > 0 && (l.habit.step === "hop" || (tip < 0.195 && l.habit.step === "walk")) ? Math.sin(b.hop * Math.PI) * tip * 0.35 : 0;
@@ -496,6 +511,12 @@ export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "fl
     }
     shadows.done();
   };
+  /** Follows the time of the year: birds that have flown south leave as soon as nobody sees them. */
+  const season = () => {
+    const now = today();
+    if (now !== day) { day = now; lists = listed(); [crowds, swimmers] = sorted(); }
+    for (const l of flocks) if (l.on && away(stays, l.id, day) && !l.birds.some((b) => inView(b.x, b.y, b.z, 1))) { l.on = false; l.birds = []; l.wait = 1; }
+  };
   let idle = false;
   const clear = () => { if (idle) return; idle = true; for (const l of flocks) { l.on = false; l.birds = []; } for (const q of squirrels) q.on = false; draw(); };
   return {
@@ -509,6 +530,7 @@ export function wildlifeOf(scene: THREE.Scene, world: Pick<World, "ground" | "fl
       me = { x: at.x, y: at.y, z: at.z }; scares = [{ ...me, speed }, ...others]; built = false;
       if (at.y - world.ground(at.x, at.z) > ALOFT || speed > 60) return clear();
       idle = false; tick++;
+      if (stays.size && tick % 30 === 0) season();
       const step = Math.min(dt, 0.1), night = uniforms.uNight.value > 0.6;
       time += step; seen += step;
       frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
