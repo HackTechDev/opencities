@@ -241,10 +241,16 @@
       "used": "Factual photo reference for the original Markazi Jamia Masjid facade, domes and turrets; no image pixels distributed"
     },
     {
-      "name": "OpenStreetMap contributors and original geometry by MoNav26",
+      "name": "OpenStreetMap contributors",
       "license": "ODbL-1.0",
       "url": "https://www.openstreetmap.org/way/782097539",
-      "used": "Shape of Sujan Singh Haveli"
+      "used": "Mapped footprint and alignment of Sujan Singh Haveli"
+    },
+    {
+      "name": "MoNav26 (original Sujan Singh Haveli geometry)",
+      "license": "CC BY 4.0",
+      "url": "https://github.com/MoNav26/opencities/blob/stage3c-sujan-singh-haveli/places/pk/rawalpindi/models/sujan-singh-haveli.json",
+      "used": "Original 3D model geometry (copyright 2027 MoNav26); separate from ODbL map data"
     },
     {
       "name": "Marym1718 — Haveli Sujan Singh first floor.jpg (26 Sep 2025)",
