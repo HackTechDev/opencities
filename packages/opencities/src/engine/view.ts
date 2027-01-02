@@ -88,7 +88,7 @@ export type Options = {
   /** What screen readers call the map. */
   label?: string;
   /** Who has a pet in a city now, what the one at the start says, and what each can answer to a click. Asked only when somebody roams. */
-  pets?: (place: string) => Promise<{ list: Pet[]; welcome: string; lines: string[] }>;
+  pets?: (place: string) => Promise<{ list: Pet[]; welcome: string; lines: string[]; /** What stands over a pet. Without it, only its owner's name. */ called?: (pet: Pet) => string }>;
   /** `tapped` is true when someone clicked it on the map, and false when a search, a link or the page chose it. */
   onPick?: (picked: Picked | null, how: { tapped: boolean }) => void;
   /** Someone clicked a stop of the tour, on the map or while roaming. Giving true keeps its page closed. */
@@ -1580,6 +1580,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const c = mine.reduce((o, m) => o.union(m.box), new THREE.Box3()).getCenter(new THREE.Vector3());
       return [place.center[0] - c.z / 111320, place.center[1] + c.x / (111320 * Math.cos((place.center[0] * Math.PI) / 180))];
     },
+    /** The same for a link that opened with the map, while the building may still be on its way. */
+    async findSpot(id: string) { return this.spotOf(id) ?? (await complete(), gone() ? null : this.spotOf(id)); },
     /** What the map records about a shop, by its name and about where it is. Null when there is none. */
     async shop(name: string, at: [lat: number, lon: number]): Promise<ShopCard | null> {
       const [file, { cardOf }] = await Promise.all([shopsLoaded(), import("./explore/hours.ts")]), [x, y] = flat(at), far = (s: Shop) => { const [a, b] = flat(s.at); return Math.hypot(a - x, b - y); };

@@ -541,6 +541,24 @@ export async function explorer({ under, mappedSidewalks, cobbles, fineGround, fu
     },
     /** Turns whoever is on foot toward a spot. */
     face(x: number, z: number) { if (!driving && !roam && !aboard && Math.hypot(x - at.x, z - at.z) > 1) { yaw = Math.atan2(at.x - x, at.z - z); turn = yaw + Math.PI; drive.set(0, turn); } },
+    /** Goes to somebody's pet once it has found its spot: a few steps in front of it, looking at it, with its building behind. It gives false when the pet doesn't show up in time. */
+    async toPet(by: string) {
+      const until = performance.now() + 12_000; let home = company?.home(by), near = false;
+      while (!home?.settled) {
+        if (performance.now() > until || closed() || (company && home === null)) return false;
+        // It settles only when somebody is around, and a long building can have it at its far end.
+        if (home && !near) { near = true; if (!await go(home.x, home.z)) return false; }
+        await new Promise((r) => setTimeout(r, 100)); home = company?.home(by);
+      }
+      if (roam || aboard || driving || closed()) return false;
+      const { x, y, z, out } = home, ahead = [Math.sin(out), Math.cos(out)];
+      // To one side of the line to the wall, so the person doesn't hide the pet.
+      const spot = [[2, 1.9], [2, -1.9], [1.2, 2], [1.2, -2], [2.8, 1.8], [2.8, -1.8], [2, 1.2], [2, -1.2]].map(([far, side]) => { const p = { x: x + ahead[0] * far + ahead[1] * side, y, z: z + ahead[1] * far - ahead[0] * side }; p.y = world.floor(p.x, world.ground(p.x, p.z) + 0.5, p.z); return p; }).filter((p) => Math.abs(p.y - y) < 0.7 && things.clear(p.x, p.z, RADIUS) && !world.push({ ...p }, RADIUS, TALL)).sort((a, b) => Number(net.edge(b.x, b.z) > 0.4) - Number(net.edge(a.x, a.z) > 0.4))[0];
+      if (!spot || !await go(spot.x, spot.z, true)) return false;
+      yaw = out; turn = Math.atan2(x - at.x, z - at.z); pitch = 0.08; alone = HAND;
+      drive.set(0, turn);
+      return true;
+    },
     /** Goes to a spot in the air and hovers there. */
     async soar(to: { x: number; z: number; high: number; facing: number }) { if (roam || aboard || !await go(to.x, to.z, true)) return false; aloft(to.high, to.facing); return true; },
     /** Goes to someone who is here, once: a few steps in front of them, looking at them, and in the air if they fly. */

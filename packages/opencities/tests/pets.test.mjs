@@ -2,17 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
-import { bake, MADE, pack } from "../../../site/scripts/art/pets.mjs";
 import { rowsOf } from "../src/engine/explore/bubble.ts";
 import { ACTS } from "../src/engine/explore/pet-acts.ts";
-import { AT } from "../src/engine/explore/pet-glitch.ts";
 import { KINDS, petsHere, quiet } from "../src/engine/explore/pet-rules.ts";
 import { petIn, petOf } from "../src/engine/explore/pet-shape.ts";
 import { dryOf, spotsOf } from "../src/engine/explore/pet-spots.ts";
 import { HEARS, MEET, petsOf, RANGE, REST, SEEN, SHOWN, TALK } from "../src/engine/explore/pets.ts";
 
-const fileOf = (kind) => { const b = readFileSync(new URL(`../../../site/public/drive/pets/${kind}.bin`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
-const material = new THREE.MeshBasicMaterial();
+const fileOf = (kind) => { const b = readFileSync(new URL(`../../../site/public/drive/pets/${kind}.glb`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 /** A name's picture needs a page. */
 globalThis.document ??= { createElement: () => ({ getContext: () => ({ measureText: (t) => ({ width: t.length * 20 }), beginPath() {}, roundRect() {}, moveTo() {}, lineTo() {}, fill() {}, fillText() {} }) }) };
 globalThis.matchMedia ??= () => ({ matches: false });
@@ -25,91 +22,35 @@ const town = (o = {}) => ({ walls: () => blocks, edge: (x, z) => Math.abs(z) - 4
 
 test("the page, the jokes and the files know the same pets", () => {
   assert.deepEqual(Object.keys(ACTS).sort(), [...KINDS].sort());
-  for (const kind of KINDS) assert.ok(petIn(fileOf(kind)).nodes.length > 10);
-});
-
-test("each file is light, and the same as its script makes", () => {
   for (const kind of KINDS) {
-    const file = Buffer.from(fileOf(kind));
-    assert.ok(file.length < 300_000, `${kind} has ${file.length} bytes`);
-    assert.ok(petIn(fileOf(kind)).sizes[1] / 3 < 18_000);
-    const now = pack(bake(MADE[kind]())), fresh = petIn(now.buffer.slice(now.byteOffset, now.byteOffset + now.length)), old = petIn(fileOf(kind));
-    // Another computer may round one number differently, so it isn't compared byte by byte.
-    assert.ok(Math.abs(fresh.sizes[1] - old.sizes[1]) < old.sizes[1] * 0.02 && JSON.stringify(fresh.parts) === JSON.stringify(old.parts) && fresh.nodes.length === old.nodes.length, `run node site/scripts/art/pets.mjs, because ${kind}.bin is old`);
+    const file = fileOf(kind), { geometry, picture } = petIn(file), { bones } = petOf(petIn(file), {}, 1).mesh.skeleton;
+    assert.ok(file.byteLength < 300_000, `${kind} has ${file.byteLength} bytes`); assert.ok(geometry.index.count / 3 < 7000 && picture.size > 1000);
+    // A joke that turns a joint by a name that isn't there would do nothing, so each has all of them.
+    for (const name of ["Hips", "Neck", "Head", "Jaw", "Tail1", "Tail2", "Tail3", ...["Left", "Right"].flatMap((s) => [`${s}Shoulder`, `${s}Arm`, `${s}UpLeg`])]) assert.ok(bones.some((b) => b.name === name), `${kind} has no ${name}`);
   }
 });
 
-test("every joke runs from start to end, stays close, and ends as it began", () => {
+test("every joke runs from start to end, stays close, doesn't sink into the ground, and ends as it began", () => {
   for (const kind of KINDS) {
-    const b = petOf(petIn(fileOf(kind)), material), { long, act, reaches = [] } = ACTS[kind], most = Math.max(0.75, ...reaches.map((r) => Math.hypot(...r) + 0.1)), rest = [];
-    act(b.parts, 5, null); b.mesh.updateMatrixWorld(true); const pose = b.mesh.skeleton.bones.map((o) => o.matrixWorld.clone());
-    for (let t = 0; t < long; t += 1 / 30) {
-      act(b.parts, 5 + t, t); b.mesh.updateMatrixWorld(true);
-      for (const o of b.mesh.skeleton.bones) assert.ok(o.matrixWorld.elements.every(Number.isFinite), `${kind} at ${t.toFixed(2)}`);
-      const p = b.parts.root.position; rest.push(Math.hypot(p.x, p.z));
+    const b = petOf(petIn(fileOf(kind)), {}, ACTS[kind].high), { long, act } = ACTS[kind], { bones } = b.mesh.skeleton, p = new THREE.Vector3(), n = b.mesh.geometry.attributes.position.count;
+    const low = (every) => { b.mesh.updateMatrixWorld(true); b.mesh.skeleton.update(); let y = Infinity; for (let i = 0; i < n; i += every) y = Math.min(y, b.mesh.getVertexPosition(i, p).y); return y; };
+    act(b.parts, 5, null); assert.ok(Math.abs(low(1)) < 0.03, `${kind} stands on the ground`); const pose = bones.map((o) => o.matrixWorld.clone());
+    for (let t = 0; t < long; t += 1 / 15) {
+      act(b.parts, 5 + t, t); const y = low(23);
+      for (const o of bones) assert.ok(o.matrixWorld.elements.every(Number.isFinite), `${kind} at ${t.toFixed(2)}`);
+      assert.ok(y > -0.07, `${kind} is ${y.toFixed(2)} m in the ground at ${t.toFixed(2)}`);
+      const at = bones[0].getWorldPosition(p); assert.ok(Math.hypot(at.x, at.z) <= 0.95, `${kind} goes ${Math.hypot(at.x, at.z)} m`);
     }
-    assert.ok(Math.max(...rest) <= most, `${kind} goes ${Math.max(...rest)} m`);
     // Its body is back where it was, so nobody sees it jump. Breathing and looking around may go on.
     act(b.parts, 5, long - 1e-4); b.mesh.updateMatrixWorld(true);
-    assert.ok(pose[0].elements.slice(12, 15).every((v, i) => Math.abs(v - b.mesh.skeleton.bones[0].matrixWorld.elements[12 + i]) < 0.03), kind);
+    assert.ok(pose[0].elements.slice(12, 15).every((v, i) => Math.abs(v - bones[0].matrixWorld.elements[12 + i]) < 0.03), kind);
     b.dispose();
   }
 });
 
-test("a skin that was pulled goes back to its shape", () => {
-  const b = petOf(petIn(fileOf("corgi")), material), own = b.mesh.geometry.attributes.position.array, was = own.slice();
-  ACTS.corgi.act(b.parts, 0, 3); assert.notDeepEqual(own, was);
-  ACTS.corgi.act(b.parts, 0, null); assert.deepEqual(own, was);
-  assert.ok(Math.max(...own) < 32767, "a stretched corgi still fits into the numbers");
-});
-
-/** An animal at a moment of its joke, with the spots of a joint as they are then. */
-function moment(kind) {
-  const file = petIn(fileOf(kind)), b = petOf(file, material), { position, aPlace } = b.mesh.geometry.attributes, { bones } = b.mesh.skeleton;
-  const spots = (joint, beside) => { const k = bones.indexOf(joint), out = [], to = beside.matrixWorld.clone().invert().multiply(joint.matrixWorld); for (let i = 0; i < position.count; i++) if ((aPlace ?? position).getW(i) === k) out.push(new THREE.Vector3(position.array[i * position.itemSize], position.array[i * position.itemSize + 1], position.array[i * position.itemSize + 2]).multiplyScalar(file.unit).applyMatrix4(to)); return out; };
-  return { b, p: b.parts, spots, at: (t) => { ACTS[kind].act(b.parts, t ?? 0, t); b.mesh.updateMatrixWorld(true); } };
-}
-
-test("the turtle leaves its shell behind, blushes, and gets both back in order", () => {
-  const { b, p, at } = moment("turtle"), color = b.mesh.geometry.attributes.aColor.array, was = color.slice(), shell = new THREE.Vector3(), body = new THREE.Vector3();
-  const apart = (t) => { at(t); return p.shell.getWorldPosition(shell).distanceTo(p.body.getWorldPosition(body)); };
-  assert.ok(apart(null) < 1e-6 && apart(2.5) < 1e-6);
-  for (let t = 3.3; t < 9; t += 0.1) { assert.ok(apart(t) > 0.25, `at ${t}`); assert.ok(Math.hypot(shell.x, shell.z) < 1e-6, "the shell stays where it was"); }
-  // Its arms come out of the holes of the shell, and sit on its body without it.
-  for (const t of [null, 1.2, 2.5, 12]) { at(t); p.arms.forEach((o, i) => assert.ok(Math.abs(o.position.x - (i ? -1 : 1) * 0.134) < 1e-6, `at ${t}`)); } at(6); assert.ok(Math.abs(p.arms[0].position.x - 0.08) < 1e-6);
-  at(6); assert.deepEqual(color, was); at(8.8); assert.notDeepEqual(color, was);
-  assert.ok(apart(12.5) < 1e-6); assert.deepEqual(color, was);
-});
-
-test("the pig gets muscles, loses them over lunch, and its belt never cuts into its belly", () => {
-  const { p, at, spots } = moment("pig");
-  at(null); assert.ok(p.fat.visible && !p.fit.visible && !p.belt.visible && !p.hotdog.visible && !p.arms[0].big.visible);
-  at(8); assert.ok(!p.fat.visible && p.fit.visible && p.belt.visible && p.arms[0].big.visible);
-  for (let t = 1.6; t < 12.74; t += 0.1) { at(t); if (!p.fat.visible || p.fit.visible) continue; const { x, z } = p.halves[0].scale; for (const q of spots(p.fat, p.belt)) if (Math.abs(q.y) < 0.028) assert.ok(Math.hypot(q.x / x, q.z / z) < 1, `at ${t.toFixed(1)}`); }
-  at(14.7); assert.ok(p.fat.visible && !p.fit.visible && !p.belt.visible && !p.hotdog.visible && !p.arms[0].big.visible);
-});
-
-test("everything goes wrong for the capybara, one press of the button after the other, and then it is fine", () => {
-  const { p, at, spots } = moment("capybara"), up = (o) => new THREE.Vector3(0, 1, 0).transformDirection(o.matrixWorld).y, high = (o) => o.getWorldPosition(new THREE.Vector3()).y, rests = (t) => { at(t); assert.ok(p.whole.visible && !p.broken.some((o) => o.visible) && !p.ring.visible && p.cap.visible && p.bug.visible && up(p.head) > 0.9 && Math.abs(high(p.body) - 0.09) < 0.01, `at ${t}`); };
-  rests(null); rests(0.5);
-  for (const t of [AT.pose, AT.sink, AT.blocks, AT.fling, AT.own]) { at(t - 0.5); const was = p.button.position.y; at(t + 0.05); assert.ok(p.button.position.y < was - 0.01, `the bug presses at ${t}`); }
-  // Its arms are straight out while it glides, and its feet stay still.
-  at(AT.pose + 1); assert.ok(p.root.position.x < -0.1 && Math.abs(p.arms[0].rotation.z - Math.PI / 2) < 1e-6 && Math.abs(p.legs[0].rotation.x) < 1e-6);
-  // In the ground only its cap stays out, and its body is below.
-  at(AT.sink + 1.6); assert.ok(high(p.cap) > -0.02 && Math.max(...spots(p.trunk, p.stand).map((q) => q.y)) < 0, "a fin and no belly");
-  at(AT.blocks + 0.4); assert.ok(!p.whole.visible && p.broken[0].visible && !p.broken[1].visible && p.cap.visible); at(AT.blocks + 1.2); assert.ok(!p.broken[0].visible && p.broken[1].visible);
-  at(AT.load - 0.1); assert.ok(up(p.head) < -0.9 && high(p.legs[0]) > 0.1 && high(p.head) < 0, "head first in the ground"); at(AT.load + 0.3); assert.ok(p.ring.visible);
-  rests(AT.own - 0.4); at(AT.back - 0.1); assert.ok(!p.bug.visible && p.whole.visible); rests(ACTS.capybara.long - 0.01);
-  // The button and its sign never move, whatever the capybara does.
-  const stand = new THREE.Vector3(); for (let t = 0; t < ACTS.capybara.long; t += 0.05) { at(t); assert.ok(p.stand.getWorldPosition(stand).length() < 1e-6); }
-});
-
-test("what is hidden is never drawn, and neither is what hangs on it", () => {
-  const b = petOf(petIn(fileOf("duck")), material), bones = b.mesh.skeleton.bones, size = (o) => Math.hypot(...b.mesh.skeleton.boneMatrices.slice(bones.indexOf(o) * 16, bones.indexOf(o) * 16 + 11));
-  ACTS.duck.act(b.parts, 0, null); b.mesh.updateMatrixWorld(true); b.mesh.skeleton.update();
-  assert.equal(size(b.parts.kid.head), 0); assert.ok(size(b.parts.head) > 0);
-  ACTS.duck.act(b.parts, 0, 4); b.mesh.updateMatrixWorld(true); b.mesh.skeleton.update();
-  assert.ok(size(b.parts.kid.head) > 0); assert.equal(size(b.parts.kid.legs[0]), 0);
+test("two of one kind move by themselves, and share one shape", () => {
+  const file = petIn(fileOf("duck")), a = petOf(file, {}, 1), b = petOf(file, {}, 1), head = (o) => o.mesh.skeleton.bones.find((q) => q.name === "Head").quaternion.toArray(), was = head(b);
+  ACTS.duck.act(a.parts, 0, 3); assert.notDeepEqual(head(a), was); assert.deepEqual(head(b), was); assert.equal(a.mesh.geometry, b.mesh.geometry);
 });
 
 test("a pet stands outside of its own building, off the street, and looks away from the wall", () => {
@@ -164,7 +105,7 @@ test("two never stand in one place, also when the best spot of one is blocked", 
 test("only the nearest few are loaded, and a file only once", async () => {
   const { g, walk, calls } = await square([at(20, 0), at(30, 0), at(40, 0), at(50, 0), at(SEEN + 30, 0, "far", "cat")]);
   await walk(2);
-  assert.deepEqual(g.shown().map((o) => o.by), ["b20", "b30", "b40"]); assert.equal(SHOWN, 3); assert.deepEqual(calls, ["duck.bin"]);
+  assert.deepEqual(g.shown().map((o) => o.by), ["b20", "b30", "b40"]); assert.equal(SHOWN, 3); assert.deepEqual(calls, ["duck.glb"]);
   await walk(2, { x: 60, y: 0, z: 0 }); assert.ok(g.shown().some((o) => o.by === "b50") && !g.shown().some((o) => o.by === "b20"));
   g.clear(); assert.deepEqual(g.shown(), []); g.dispose();
 });
@@ -184,11 +125,7 @@ test("nobody gets a joke who drives past, or who asked for less motion", async (
   await calm.walk(6, undefined, 0, (all) => { joked ||= all.some((o) => o.joke !== null); }); assert.equal(joked, false); assert.equal(calm.g.shown().length, 1);
 });
 
-test("a corgi doesn't walk into a wall, and one without a free spot stays away", async () => {
-  // A wall in the west, where its joke would take it while it looks at someone in the south.
-  const wall = -2.2, { g, walk, added } = await square([at(0, -4, "c", "corgi")], { fits: (x) => x > wall }); let joked = 0;
-  for (let i = 0; i < 300; i++) { await walk(0.1, undefined, 0); const [o] = g.shown(), body = added.find((q) => q.isSkinnedMesh); if (o?.joke == null) continue; joked++; body.updateMatrixWorld(true); assert.ok(body.skeleton.bones[0].getWorldPosition(new THREE.Vector3()).x > wall); }
-  assert.ok(joked > 50, "it found another way"); g.dispose();
+test("one without a free spot stays away", async () => {
   const none = await square([at(3, 3)], { fits: () => false }); await none.walk(2); assert.deepEqual(none.g.shown(), []);
 });
 
@@ -279,10 +216,8 @@ test("simulated people and pets keep out of each other's way", async () => {
   assert.ok(hops > 20); g.dispose();
 });
 
-test("a frog jokes only where both of its ends have room", async () => {
-  // A wall close behind it, and a visitor beside it along the wall.
-  const wall = 9.9, { g, walk, added } = await square([at(0, 8, "a", "frog")], { fits: (x, z, radius) => z + Math.min(radius, 0.6) < wall }); let jokes = 0;
-  await walk(1, { x: 6, y: 0, z: 8 }); const body = added.find((o) => o.isSkinnedMesh);
-  for (let i = 0; i < 600; i++) { await walk(0.1, { x: 6, y: 0, z: 8 }); const [o] = g.shown(); if (o.joke === null) continue; jokes++; for (const side of [-1, 1.1]) assert.ok(o.z - side * 1.95 * Math.sin(body.rotation.y) < wall, "no end of it is in the wall"); }
-  assert.ok(jokes > 50); g.dispose();
+test("the map knows where somebody's pet lives once it has settled, whatever the case of their name", async () => {
+  const { g, walk } = await square([at(3, 3, "Ada"), { ...at(40, 0, "lost"), spots: [] }, at(SEEN + 50, 0, "far")]);
+  assert.equal(g.home("ada"), undefined); await walk(3);
+  assert.deepEqual(g.home("ada"), { x: 3, y: 0, z: 3, out: 0, settled: true }); assert.equal(g.home("far").settled, false); assert.equal(g.home("far").x, SEEN + 50); assert.equal(g.home("lost"), null); assert.equal(g.home("nobody"), null); g.dispose();
 });

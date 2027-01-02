@@ -4,5 +4,7 @@ import { quiet } from "../../packages/opencities/src/engine/explore/pet-rules.ts
 export const calmIn = (place, facts, files) => new Set([
   ...(place.private ?? []),
   ...(place.landmarks ?? []).filter((l) => l.shape).map((l) => l.id),
+  // The tower of a bridge mostly stands in the water.
+  ...files.filter(({ kind, x }) => kind === "buildings" && /\bbridge\b.*\btower\b/i.test(x.name ?? "")).map(({ x }) => x.id),
   ...files.filter(({ kind, x }) => (kind === "buildings" || kind === "models") && (x.open || x.road || quiet({ use: facts[x.building ?? x.id]?.use, name: `${x.name ?? ""} / ${facts[x.building ?? x.id]?.name ?? ""}` }))).map(({ x }) => x.building ?? x.id),
 ]);

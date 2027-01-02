@@ -3,14 +3,14 @@ import type { Things } from "./bird-seats.ts";
 import { fits, labelOf, speechOf } from "./bubble.ts";
 import type { World } from "./collide.ts";
 import { ACTS } from "./pet-acts.ts";
-import { petIn, type PetFile, petOf } from "./pet-shape.ts";
+import { type PetFile, petFrom, petGone, petOf } from "./pet-shape.ts";
 import type { Pet } from "./pet-rules.ts";
 import type { Spot } from "./pet-spots.ts";
 import type { Roads } from "./roads.ts";
 
 /** A few hops from one place to another, `t` seconds after the first began. */
 type Trip = { from: THREE.Vector3; to: THREE.Vector3; hops: number; /** How high the ground is at each landing. */ high: number[]; t: number };
-type One = { pet: Pet; /** Where it can stand, or null until that is known. */ spots: Spot[] | null; /** What it says when somebody comes in. */ speech: ReturnType<typeof speechOf> | null; /** Seconds since it began to say so, or null before. */ hello: number | null; /** What it answers to whoever clicked it, and since when. */ answer: { speech: ReturnType<typeof speechOf>; t: number } | null; /** Its spot, once somebody was near enough to look for one, or null without any. */ at: THREE.Vector3 | null | undefined; /** The middle of where it hops about. */ home: THREE.Vector3; /** Which way is out from its wall. */ out: number; /** The hops it is making, or null while it stands. */ trip: Trip | null; /** Seconds until it hops somewhere else. */ stay: number; turn: number; far: number; body: ReturnType<typeof petOf<never>> | null; label: ReturnType<typeof labelOf> | null; shade: THREE.Mesh | null; wanted: boolean; coming: boolean; tries: number; own: number; /** Seconds since its joke began, or null while it waits. */ joke: number | null; rest: number; met: boolean };
+type One = { pet: Pet; /** Where it can stand, or null until that is known. */ spots: Spot[] | null; /** What it says when somebody comes in. */ speech: ReturnType<typeof speechOf> | null; /** Seconds since it began to say so, or null before. */ hello: number | null; /** What it answers to whoever clicked it, and since when. */ answer: { speech: ReturnType<typeof speechOf>; t: number } | null; /** Its spot, once somebody was near enough to look for one, or null without any. */ at: THREE.Vector3 | null | undefined; /** The middle of where it hops about. */ home: THREE.Vector3; /** Which way is out from its wall. */ out: number; /** The hops it is making, or null while it stands. */ trip: Trip | null; /** Seconds until it hops somewhere else. */ stay: number; turn: number; far: number; body: ReturnType<typeof petOf> | null; label: ReturnType<typeof labelOf> | null; shade: THREE.Mesh | null; wanted: boolean; coming: boolean; tries: number; own: number; /** Seconds since its joke began, or null while it waits. */ joke: number | null; rest: number; met: boolean };
 
 /** How many are drawn, from how many meters, and how near somebody has to come for a joke and for the name of its owner. */
 export const SHOWN = 3, SEEN = 70, MEET = 7, NAMED = 10;
@@ -35,38 +35,15 @@ const CROWD = 1.3, LEFT = RANGE + 0.5;
 const ROOM = 1.9;
 const turned = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-/** How they are lit, like the posts and benches around them, see posts.ts. */
-export const paint = (uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ uniforms, side: THREE.DoubleSide, vertexShader: /* glsl */ `
-  #include <skinning_pars_vertex>
-  attribute vec4 aPlace, aColor; varying vec4 vColor; varying vec3 vOut, vEye; varying float vDist;
-  void main() {
-    // Each corner belongs to one joint. Its number comes with its place.
-    mat4 joint = bindMatrixInverse * getBoneMatrix(aPlace.w);
-    vec4 at = modelMatrix * (joint * vec4(aPlace.xyz, 1.0)), mv = viewMatrix * at;
-    vColor = aColor; vOut = normalize(mat3(modelMatrix) * (mat3(joint) * normal) + 1e-9); vEye = cameraPosition - at.xyz; vDist = -mv.z; gl_Position = projectionMatrix * mv;
-  }`, fragmentShader: /* glsl */ `
-  uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uStorm, uFar, uNight;
-  varying vec4 vColor; varying vec3 vOut, vEye; varying float vDist;
-  void main() {
-    vec3 n = normalize(gl_FrontFacing ? vOut : -vOut), eye = normalize(vEye); float sun = 1.0 - uStorm * 0.75;
-    // After dark they get the same warm light as people, see lamp.ts, so nobody misses a joke.
-    vec3 lamps = uNight * mix(vec3(0.45, 0.32, 0.2), vec3(0.3, 0.24, 0.12), 0.5 + 0.5 * n.y);
-    vec3 c = vColor.rgb * (uShade * (0.72 + 0.16 * n.y) + lamps + uBeam * 0.42 * max(dot(n, uSun), 0.0) * sun);
-    // Hats and eyes shine.
-    c += vColor.a * (uBeam * 0.5 * sun * pow(max(dot(n, normalize(uSun + eye)), 0.0), 60.0) + uShade * 0.16 * pow(1.0 - max(dot(n, eye), 0.0), 3.0));
-    gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
-  }` });
 /** The soft dark patch under it. */
 const patch = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, vertexShader: "varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "varying vec2 vAt; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.34 * smoothstep(1.0, 0.25, length(vAt))); }" });
 
-const fileFrom = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} answered ${r.status}`); return petIn(await r.arrayBuffer()); };
-
 /** The pets of a city around someone who roams. Only the nearest few are loaded and drawn, and each tells its joke when somebody comes close. */
-export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor" | "push">, roads: Pick<Roads, "edge">, things: Pick<Things, "clear">, uniforms: Record<string, THREE.IUniform>, list: Pet[], folder: string, named: () => boolean, still: () => boolean, /** Where a pet can stand, the best spot first, or null while its building isn't there yet. */ find: (pet: Pet) => Spot[] | null, /** What the pet at the start says, and what each can answer to a click. */ { welcome = "", lines = [] }: { welcome?: string; lines?: string[] } = {}, /** In a city that loads in squares, whether everything around a place is there. */ known: ((x: number, z: number) => boolean) | undefined = undefined, /** The simulated people on the streets. */ people: () => readonly { x: number; z: number }[] = () => [], load: (url: string) => Promise<PetFile> = fileFrom) {
+export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor" | "push">, roads: Pick<Roads, "edge">, things: Pick<Things, "clear">, uniforms: Record<string, THREE.IUniform>, list: Pet[], folder: string, named: () => boolean, still: () => boolean, /** Where a pet can stand, the best spot first, or null while its building isn't there yet. */ find: (pet: Pet) => Spot[] | null, /** What the pet at the start says, and what each can answer to a click. */ { welcome = "", lines = [], called = (pet) => pet.by }: { welcome?: string; lines?: string[]; /** The words over each of them. */ called?: (pet: Pet) => string } = {}, /** In a city that loads in squares, whether everything around a place is there. */ known: ((x: number, z: number) => boolean) | undefined = undefined, /** The simulated people on the streets. */ people: () => readonly { x: number; z: number }[] = () => [], load: (url: string) => Promise<PetFile> = petFrom) {
   const all: One[] = list.filter((m) => Object.hasOwn(ACTS, m.kind)).map((pet, i) => ({ pet, spots: null, speech: null, hello: null, answer: null, at: undefined, home: new THREE.Vector3(), out: 0, trip: null, stay: 1 + Math.random() * 2, turn: 0, far: Infinity, body: null, label: null, shade: null, wanted: false, coming: false, tries: 0, own: i * 7.3, joke: null, rest: 0, met: false }));
   /** Whose spot isn't known yet. The one that welcomes people comes first. */
   const lost = [...all].sort((a, b) => Number(b.pet.on === "start") - Number(a.pet.on === "start"));
-  const files = new Map<string, Promise<PetFile>>(), material = paint(uniforms), dark = patch(), flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), head = new THREE.Vector3();
+  const files = new Map<string, Promise<PetFile>>(), dark = patch(), flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), head = new THREE.Vector3();
   let gone = false, since = 1, time = 0, pause = 1, said = "";
   const hush = (o: One) => { o.answer?.speech.dispose(); o.answer = null; };
   const strip = (o: One) => { o.wanted = false; hush(o); o.body?.dispose(); o.label?.dispose(); o.speech?.dispose(); o.shade?.removeFromParent(); o.body = o.label = o.shade = o.speech = null; o.joke = o.trip = null; };
@@ -89,15 +66,6 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
     return null;
   };
   const toward = (o: One, me: { x: number; z: number }) => Math.atan2(me.x - o.at!.x, me.z - o.at!.z);
-  /** Which way it looks in its joke: to the visitor, or past them if the joke would take it into a wall or onto a street. Null without any room. */
-  const aim = (o: One, me: { x: number; z: number }) => {
-    const to = toward(o, me), { reaches } = ACTS[o.pet.kind];
-    if (!reaches) return to;
-    return [to, to + 0.8, to - 0.8, o.out, to + 1.6, to - 1.6, to + 2.4, to - 2.4, to + Math.PI].find((a) => reaches.every(([side, ahead]) => {
-      const s = Math.sin(a) * SIZE, c = Math.cos(a) * SIZE, x = o.at!.x + side * c + ahead * s, z = o.at!.z + ahead * c - side * s;
-      return room(x, world.ground(x, z), z, 0.6) && roads.edge(x, z) > 0;
-    })) ?? null;
-  };
   /** A few hops to a free place near its spot, or null if the first place it thinks of isn't free. Then it thinks again a little later. */
   const trip = (o: One, me: { x: number; z: number }): Trip | null => {
     const a = Math.random() * Math.PI * 2, far = RANGE * Math.sqrt(Math.random()), from = o.at!.clone(), to = new THREE.Vector3(o.home.x + Math.sin(a) * far, 0, o.home.z + Math.cos(a) * far), long = Math.hypot(to.x - from.x, to.z - from.z), hops = Math.round(long / HOP);
@@ -118,14 +86,14 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
   const bring = async (o: One, me: { x: number; z: number }) => {
     o.coming = true;
     try {
-      const { kind, by } = o.pet;
-      if (!files.has(kind)) files.set(kind, load(`${folder}${kind}.bin`));
+      const { kind } = o.pet;
+      if (!files.has(kind)) files.set(kind, load(`${folder}${kind}.glb`));
       const file = await files.get(kind)!;
       if (gone || !o.wanted || !o.at) return;
-      o.body = petOf<never>(file, material);
+      o.body = petOf(file, uniforms, ACTS[kind].high);
       o.body.mesh.scale.setScalar(SIZE);
       o.shade = new THREE.Mesh(flat, dark); o.shade.scale.set(1.42, 1, 1.42);
-      o.label = labelOf(); o.label.name(by);
+      o.label = labelOf(); o.label.name(called(o.pet));
       o.turn = toward(o, me); pose(o);
       scene.add(o.body.mesh, o.shade, o.label.sprite);
       if (o.pet.on === "start" && welcome && o.hello === null) { o.speech = speechOf(welcome); scene.add(o.speech.sprite); }
@@ -138,14 +106,14 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
     const k = o.trip ? (o.trip.t / TAKES) % 1 : 0, up = o.trip ? Math.max(0, Math.sin(((k - 0.15) / 0.7) * Math.PI)) : 0, flat = o.trip ? (up ? -0.05 * up : 0.09 * Math.sin((k < 0.5 ? k : 1 - k) / 0.15 * Math.PI)) : 0;
     mesh.position.set(at.x, at.y + HIGH * up, at.z); mesh.rotation.y = o.turn; mesh.scale.set(SIZE * (1 + flat / 2), SIZE * (1 - flat), SIZE * (1 + flat / 2));
     // The patch stays under whoever walks away.
-    const root = (parts as { root: THREE.Object3D }).root.position, s = Math.sin(o.turn) * SIZE, c = Math.cos(o.turn) * SIZE;
+    const root = parts.middle(), s = Math.sin(o.turn) * SIZE, c = Math.cos(o.turn) * SIZE;
     o.shade!.position.set(at.x + root.x * c + root.z * s, at.y + 0.02, at.z + root.z * c - root.x * s);
   };
   /** The pet at the end of a ray, for somebody who is near enough. */
   const under = (ray: THREE.Ray): One | null => {
     let hit: One | null = null, near = Infinity;
     for (const o of all) if (o.body && o.far <= HEARS) {
-      const root = (o.body.parts as { root: THREE.Object3D }).root.position, high = (ACTS[o.pet.kind].high * SIZE) / 2, middle = new THREE.Vector3(root.x, 0, root.z).multiplyScalar(SIZE).applyAxisAngle(THREE.Object3D.DEFAULT_UP, o.turn).add(o.at!); middle.y += high;
+      const high = (ACTS[o.pet.kind].high * SIZE) / 2, middle = o.body.parts.middle().clone().multiplyScalar(SIZE).applyAxisAngle(THREE.Object3D.DEFAULT_UP, o.turn).add(o.at!);
       const at = ray.intersectSphere(new THREE.Sphere(middle, Math.max(1, high)), new THREE.Vector3()), far = at ? at.distanceTo(ray.origin) : Infinity;
       if (far < near) { hit = o; near = far; }
     }
@@ -197,12 +165,11 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
             o.at!.lerpVectors(from, to, (whole + part) / hops); o.at!.y = high[whole] + (high[whole + 1] - high[whole]) * part;
             if (n >= hops) { o.trip = null; o.stay = 2.5 + Math.random() * 3.5; }
           } else if (!due && !talks && !calm && (o.stay -= dt) < 0) { o.trip = trip(o, me); if (!o.trip) o.stay = 0.5; }
-          // It always looks at the visitor, and only its joke may need another way.
-          const way = due && !o.trip ? aim(o, me) : toward(o, me), by = turned(o.turn, way ?? toward(o, me));
-          if (way === null) { o.rest = 2; hush(o); }
+          // It always looks at the visitor.
+          const by = turned(o.turn, toward(o, me));
           if (!calm) o.turn += by * (1 - Math.exp(-dt * 5));
           // By itself only one at a time, and not for somebody who drives past. Whoever was clicked doesn't wait for the others.
-          if (due && !o.trip && way !== null && Math.abs(by) < 0.35) { o.joke = 0; o.met = true; hush(o); }
+          if (due && !o.trip && Math.abs(by) < 0.35) { o.joke = 0; o.met = true; hush(o); }
         } else if ((o.joke += dt) >= ACTS[o.pet.kind].long) { o.joke = null; o.rest = REST; }
         pose(o);
         head.set(o.at!.x, o.at!.y + ACTS[o.pet.kind].high * SIZE + 0.16, o.at!.z);
@@ -228,7 +195,14 @@ export function petsOf(scene: THREE.Scene, world: Pick<World, "ground" | "floor"
     lives: (x: number, z: number, r: number) => all.some((o) => o.at && Math.hypot(o.home.x - x, o.home.z - z) < LEFT + r),
     /** The ones that are drawn now, for tests and for whoever wants to know. */
     shown: () => all.filter((o) => o.body).map((o) => ({ by: o.pet.by, kind: o.pet.kind, x: o.at!.x, y: o.at!.y, z: o.at!.z, far: o.far, joke: o.joke, talks: o.answer !== null })),
+    /** Where somebody's pet lives, and which way is away from its wall. Until it has `settled`, that is only its best guess. Undefined while nothing is known, and null when it has no room or there is none. */
+    home(by: string): { x: number; y: number; z: number; out: number; settled: boolean } | null | undefined {
+      const o = all.find((q) => q.pet.by.toLowerCase() === by.toLowerCase());
+      if (!o || o.at === null || (o.spots && !o.spots.length)) return null;
+      if (o.at) return { x: o.home.x, y: o.home.y, z: o.home.z, out: o.out, settled: true };
+      return o.spots ? { x: o.spots[0][0], y: 0, z: o.spots[0][1], out: o.spots[0][2], settled: false } : undefined;
+    },
     clear() { for (const o of all) strip(o); since = 1; },
-    dispose() { gone = true; for (const o of all) strip(o); material.dispose(); dark.dispose(); flat.dispose(); },
+    dispose() { gone = true; for (const o of all) strip(o); for (const f of files.values()) void f.then(petGone, () => {}); dark.dispose(); flat.dispose(); },
   };
 }

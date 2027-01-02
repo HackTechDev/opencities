@@ -1,78 +1,29 @@
-// Makes the files of the pets, from our own code and with nobody else's models: node site/scripts/art/pets.mjs, or with names such as `pig` for only those.
-// Each becomes one light shape with joints, in site/public/drive/pets/. explore/pet-shape.ts reads it, and explore/pet-acts.ts moves the joints.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { MeshoptSimplifier } from "meshoptimizer";
-import * as THREE from "three";
-import { pig, turtle } from "./pet-athletes.mjs";
-import { capybara } from "./pet-glitcher.mjs";
-import * as SHAPES from "./pet-shapes.mjs";
-
-/** What makes each of them. */
-export const MADE = { duck: SHAPES.duck, corgi: SHAPES.corgi, chick: SHAPES.star, frog: SHAPES.frog, cat: SHAPES.cat, turtle, pig, capybara };
-
-await MeshoptSimplifier.ready;
-const round = (v) => Math.round(v * 1e4) / 1e4;
-/** How far a simpler shape may be from the real one, in meters. */
-const SLACK = 0.0016;
-
-/** One mesh as plain lists, in the space of the joint that moves it. Its color is as on a screen, and its fourth number says how much it shines. `userData.paint` says how much its pattern matters beside its shape. */
-function skinOf(mesh, to) {
-  const { material } = mesh, g = mesh.geometry.clone().applyMatrix4(to), n = g.attributes.position.count, position = new Float32Array(g.attributes.position.array), normal = new Float32Array(g.attributes.normal.array), color = new Float32Array(n * 4), c = new THREE.Color();
-  if (material.side === THREE.BackSide) normal.forEach((v, i) => { normal[i] = -v; });
-  for (let i = 0; i < n; i++) {
-    if (material.vertexColors) c.fromBufferAttribute(g.attributes.color, i); else c.copy(material.color);
-    c.convertLinearToSRGB().toArray(color, i * 4);
-    color[i * 4 + 3] = Math.max(0, 1 - material.roughness - 0.18);
-  }
-  const extra = new Float32Array(n * 6);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { extra[i * 6 + k] = color[i * 4 + k] * (mesh.userData.paint ?? 0.03); extra[i * 6 + 3 + k] = normal[i * 3 + k] * 0.006; }
-  const whole = g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i), [index] = MeshoptSimplifier.simplifyWithAttributes(whole, position, 3, extra, 6, [1, 1, 1, 1, 1, 1], null, 0, SLACK, ["ErrorAbsolute"]);
-  return { position, normal, color, index, before: whole.length / 3 };
+// Makes a pet light enough for the map, from a 3D model with a skeleton: node site/scripts/art/pets.mjs model.glb site/public/drive/pets/duck.glb
+// It keeps the four strongest joints of each corner and a smaller picture. explore/pet-shape.ts reads what it writes. Where the models come from is in site/public/drive/pets/README.md.
+import { readFileSync, writeFileSync } from "node:fs";
+import sharp from "sharp";
+const [, , from, to] = process.argv, b = readFileSync(from), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(28 + n);
+const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }, KIND = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+const read = (i) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], T = KIND[a.componentType], k = SIZE[a.type], at = (v.byteOffset ?? 0) + (a.byteOffset ?? 0), step = v.byteStride ?? k * T.BYTES_PER_ELEMENT, out = new T(a.count * k); for (let r = 0; r < a.count; r++) out.set(new T(bin.buffer.slice(bin.byteOffset + at + r * step, bin.byteOffset + at + r * step + k * T.BYTES_PER_ELEMENT)), r * k); return { a, out }; };
+const views = [], accessors = [], parts = []; let size = 0;
+const put = (data) => { const raw = Buffer.from(data.buffer ?? data, data.byteOffset ?? 0, data.byteLength), full = Buffer.concat([raw, Buffer.alloc((4 - (raw.length % 4)) % 4)]); views.push({ buffer: 0, byteOffset: size, byteLength: raw.length }); parts.push(full); size += full.length; return views.length - 1; };
+const add = (data, componentType, type, more = {}) => { accessors.push({ bufferView: put(data), componentType, type, count: data.length / SIZE[type], ...more }); return accessors.length - 1; };
+const p = j.meshes[0].primitives[0], at = Object.fromEntries(Object.entries(p.attributes).map(([k, i]) => [k, read(i)])), count = at.POSITION.a.count;
+const joints = new Uint8Array(count * 4), weights = new Uint8Array(count * 4);
+for (let i = 0; i < count; i++) {
+  const all = [0, 1].flatMap((s) => (at[`WEIGHTS_${s}`] ? [0, 1, 2, 3].map((k) => { const w = at[`WEIGHTS_${s}`]; return [at[`JOINTS_${s}`].out[i * 4 + k], w.out[i * 4 + k]]; }) : [])).sort((x, y) => y[1] - x[1]).slice(0, 4), sum = all.reduce((t, x) => t + x[1], 0) || 1;
+  let left = 255; all.forEach(([joint, w], k) => { const v = k === 3 ? left : Math.min(left, Math.round((w / sum) * 255)); joints[i * 4 + k] = joint; weights[i * 4 + k] = v; left -= v; });
+  const now = weights.subarray(i * 4, i * 4 + 4).reduce((a, c) => a + c, 0); weights[i * 4] += 255 - now;
 }
-
-/** An animal as one shape. Only the groups that a joke moves stay joints, and everything else is baked into the nearest of them. */
-export function bake(animal) {
-  const kept = new Set([animal.root]), mark = (v) => { if (v?.isObject3D) { kept.add(v); mark(v.userData.rig); } else if (v && typeof v === "object") Object.values(v).forEach(mark); };
-  mark(animal); animal.root.traverse((o) => { if (o.userData.rig) { kept.add(o); mark(o.userData.rig); } });
-  // A parent with a turn of its own, between two joints, has to stay one too.
-  for (const o of [...kept]) for (let p = o.parent; p; p = p.parent) kept.add(p);
-  const joints = []; animal.root.traverse((o) => { if (kept.has(o)) joints.push(o); });
-  const out = { position: [], normal: [], color: [], joint: [], index: [], before: 0 }, name = (v) => (v?.isObject3D ? `#${joints.indexOf(v)}` : Array.isArray(v) ? v.map(name) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, o]) => [k, name(o)])) : v);
-  const nodes = joints.map((o, at) => {
-    const from = out.position.length / 3;
-    const add = (m, to) => {
-      if (m.isMesh) {
-        const s = skinOf(m, to), base = out.position.length / 3, used = new Map(); out.before += s.before;
-        for (const v of s.index) { if (!used.has(v)) { used.set(v, base + used.size); out.position.push(...s.position.subarray(v * 3, v * 3 + 3)); out.normal.push(...s.normal.subarray(v * 3, v * 3 + 3)); out.color.push(...s.color.subarray(v * 4, v * 4 + 4)); out.joint.push(at); } out.index.push(used.get(v)); }
-      }
-      for (const child of m.children) if (!kept.has(child)) { child.updateMatrix(); add(child, to.clone().multiply(child.matrix)); }
-    };
-    add(o, new THREE.Matrix4());
-    const count = out.position.length / 3 - from, { position: p, rotation: r, scale: s } = o;
-    return { up: joints.indexOf(o.parent), at: p.toArray().map(round), turn: [r.x, r.y, r.z].map(round), size: s.toArray().map(round), ...(!o.visible && { off: true }), ...(count && { skin: [from, count] }), ...(o.userData.rig && { rig: name(o.userData.rig) }) };
-  });
-  return { ...out, nodes, parts: name(animal) };
-}
-
-/** One file: a few words about the animal, then its corners. */
-export function pack({ nodes, parts, position, normal, color, joint, index }) {
-  const n = joint.length, unit = 2.4 / 32767, place = new Int16Array(n * 4), out = new Int8Array(n * 4), paint = new Uint8Array(n * 4);
-  for (let i = 0; i < n; i++) {
-    for (let k = 0; k < 3; k++) { place[i * 4 + k] = Math.round(position[i * 3 + k] / unit); out[i * 4 + k] = Math.round(normal[i * 3 + k] * 127); }
-    place[i * 4 + 3] = joint[i];
-    for (let k = 0; k < 4; k++) paint[i * 4 + k] = Math.round(Math.min(1, Math.max(0, color[i * 4 + k])) * 255);
-  }
-  const head = Buffer.from(JSON.stringify({ unit, sizes: [n, index.length], parts, nodes })), fill = (b) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4, 32)]), size = Buffer.alloc(4), words = fill(head);
-  size.writeUInt32LE(words.length);
-  return Buffer.concat([size, words, ...[place, out, paint, new Uint16Array(index)].map((a) => fill(Buffer.from(a.buffer)))]);
-}
-
-if (process.argv[1] === new URL(import.meta.url).pathname) {
-  const folder = new URL("../../public/drive/pets/", import.meta.url).pathname;
-  mkdirSync(folder, { recursive: true });
-  for (const [file, make] of Object.entries(MADE).filter(([k]) => process.argv.length < 3 || process.argv.includes(k))) {
-    const shape = bake(make()), data = pack(shape);
-    writeFileSync(`${folder}${file}.bin`, data);
-    console.log(`${file}: ${shape.index.length / 3} triangles of ${Math.round(shape.before)}, ${shape.joint.length} corners, ${shape.nodes.length} joints, ${Math.round(data.length / 1000)} KB`);
-  }
-}
+const normal = new Int8Array(count * 4); for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) normal[i * 4 + k] = Math.round(at.NORMAL.out[i * 3 + k] * 127);
+const view = put(normal); views[view].byteStride = 4; accessors.push({ bufferView: view, componentType: 5120, normalized: true, type: "VEC3", count }); const nAt = accessors.length - 1;
+const index = read(p.indices).out, small = Uint16Array.from(index), { min, max } = at.POSITION.a;
+const attributes = { POSITION: add(at.POSITION.out, 5126, "VEC3", { min, max }), NORMAL: nAt, TEXCOORD_0: add(Uint16Array.from(at.TEXCOORD_0.out, (v) => Math.round(Math.min(1, Math.max(0, v)) * 65535)), 5123, "VEC2", { normalized: true }), JOINTS_0: add(joints, 5121, "VEC4"), WEIGHTS_0: add(weights, 5121, "VEC4", { normalized: true }) };
+const indices = add(small, 5123, "SCALAR"), inverse = add(read(j.skins[0].inverseBindMatrices).out, 5126, "MAT4");
+const iv = j.bufferViews[j.images[0].bufferView], picture = await sharp(bin.subarray(iv.byteOffset, iv.byteOffset + iv.byteLength)).resize(1024).webp({ quality: 76 }).toBuffer();
+const out = { asset: { version: "2.0" }, scene: 0, scenes: j.scenes, nodes: j.nodes, meshes: [{ primitives: [{ attributes, indices, material: 0 }] }], skins: [{ ...j.skins[0], inverseBindMatrices: inverse }], materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }], textures: [{ source: 0 }], images: [{ bufferView: put(picture), mimeType: "image/webp" }], bufferViews: views, accessors, buffers: [{ byteLength: 0 }] };
+out.buffers[0].byteLength = size;
+const text = Buffer.from(JSON.stringify(out)), words = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 32)]), body = Buffer.concat(parts), head = Buffer.alloc(20), mid = Buffer.alloc(8);
+head.write("glTF", 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + words.length + body.length, 8); head.writeUInt32LE(words.length, 12); head.write("JSON", 16); mid.writeUInt32LE(body.length, 0); mid.write("BIN\0", 4);
+writeFileSync(to, Buffer.concat([head, words, mid, body]));
+console.log(`${to}: ${Math.round(readFileSync(to).length / 1000)} KB, picture ${Math.round(picture.length / 1000)} KB, ${small.length / 3} triangles`);

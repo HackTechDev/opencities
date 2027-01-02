@@ -101,3 +101,8 @@ test("an issue gets its label even before the repository has one", () => {
 test("a pet has ten different lines in every language, short enough for a phone", () => {
   for (const l of Object.keys(LANGUAGES)) { const lines = JSON.parse(readFileSync(new URL(`../src/i18n/${l}.json`, import.meta.url), "utf8"))["pets.lines"].split("|"); assert.equal(new Set(lines.map((x) => x.trim()).filter((x) => x && x.length <= 60)).size, 10, l); }
 });
+
+test("the tower of a bridge has no pet, because it mostly stands in the water, but a building with such a name does", () => {
+  const file = (id, name) => ({ kind: "buildings", x: { id, name } });
+  assert.deepEqual([...calmIn({}, {}, [file("w1", "Longfellow Bridge tower"), file("w2", "Bridgestone Tower"), file("w3", "Tower Bridge"), file("w4", "Benjamin Franklin Bridge west tower")])].sort(), ["w1", "w4"]);
+});
