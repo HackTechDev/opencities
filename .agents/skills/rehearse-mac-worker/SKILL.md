@@ -38,13 +38,14 @@ checkouts for the programs. Verify `git rev-parse HEAD` and a clean
 
 | Checkout | Exact revision |
 | --- | --- |
-| Candidate | `9a581af77970f43ce8f3c7f0a9b7cfeca176f312` |
+| Candidate | `731df3144b10862664557dfb491e957b1e29a0de` |
 | Legacy fixture | `15f6444c6ebef34ac21fee8c96b3d8554249f674` |
 
 If needed, use anonymous public Git over HTTPS with a sparse checkout of
 `site/scripts`, `site/tests/fixtures/worker`, `docs` and root files. Verify
-the candidate is the reviewed worker: if the PR tip moved, stop unless the
-only differences are this skill and its Claude link. Never substitute latest
+the final PR head passed review and CI. Compare that head with the
+candidate even after merge: stop unless the only differences are this skill
+and its Claude link. Never substitute latest
 `main`. A changed worker needs a fresh review and pin.
 
 1. Before any setup, check both accounts for `gh` and check for existing
@@ -108,7 +109,8 @@ only differences are this skill and its Claude link. Never substitute latest
    operator and record their checksums.
 2. Return to the **candidate** root. Simulate a manual test by having the
    operator create a new empty `~/opencities/tools/lock` only if absent.
-   Start `worker join mac-mini OPERATOR`. Expect it to wait. End the
+   Start `worker join mac-mini OPERATOR`. Expect the timer to drain and
+   unload before the installer waits for the shared lock. End the
    simulation within ten minutes using `rmdir` only on that still-empty
    directory you created. Never run `fetch.mjs` by hand or clear a busy lock.
    Verify unchanged history, `previous/complete`, one 600-second timer,
@@ -122,15 +124,17 @@ only differences are this skill and its Claude link. Never substitute latest
    `~/opencities/tools/lock` if absent and put the PID of a harmless temporary
    `sleep` process in `fetch-pid` inside it. Run `worker leave OPERATOR`,
    verify the timer is disabled, restart, then rejoin and roll back. Repeat
-   with an empty lock instead. Verify stale poller and pre-boot empty locks
-   clear. This does not demonstrate draining an actual launchd test.
-   If `fetch-pid` is empty or malformed, record failure and restore the
-   baseline; never guess ownership. Interrupt an upgrade holding the install
+   with an empty directory and then a zero-byte `fetch-pid`. Verify all
+   three pre-boot locks clear. A fresh empty marker must not be taken over.
+   This does not demonstrate draining an actual launchd test. For a malformed
+   nonempty PID stop and restore the baseline; never guess ownership.
+   Interrupt an upgrade holding the install
    lock, fail a check and interrupt a rollback in separate trials. Before the
    first complete backup, retry an intact install or restore the baseline.
    With a complete backup use `worker rollback OPERATOR`, repeating after
-   interruption. Expect the original fixture timer and history back unless
-   explicitly left offline. Verify no extra sudo permission after failure.
+   interruption. Expect the original fixture timer (`role: legacy`,
+   `polling: true`) and history back unless explicitly left offline.
+   Verify no extra sudo permission after failure.
 4. Check AC loss on a battery-capable test Mac and revision-bearing results
    with local simulations only. An empty queue cannot prove an in-flight
    timing stopped. Mark anything not demonstrated as **not tested**, including
@@ -149,4 +153,5 @@ Restore or erase the entire test environment **before any sign-in**.
 
 Give the person a short, unsent report: exact SHAs, macOS and chip, each
 phase's outcome, first redacted failure, skipped checks and cleanup result.
-No raw logs, private paths or account names. A rehearsal is not merge approval.
+No raw logs, private paths or account names. Maintainers must record a pass
+before live standby installs or an incumbent upgrade, not before merge.
