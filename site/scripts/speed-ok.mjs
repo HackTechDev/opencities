@@ -43,22 +43,22 @@ export function speedOk(args, api) {
     if (twin) throw Error(`#${twin.number} has the same commit. Give each pull request a distinct head.`);
     if (open.length < 100) break;
   }
-  const posted = [];
+  const urls = new Map();
   try {
     for (const pin of pins) {
       const { number, head } = pin;
       check(pin);
       const comment = api(`${repo}/issues/${number}/comments`, { body });
-      posted.push(`#${number}`);
+      urls.set(number, comment.html_url);
       if (comment.html_url !== `${pullUrl(number)}#issuecomment-${comment.id}` || comment.body !== body) throw Error("Check the public comment.");
       check(pin);
       api(`${repo}/statuses/${head}`, { context: "speed", state: "success", description: speedDescription(number, body), target_url: comment.html_url });
     }
-    const result = verifiedSpeed({ ...first, get: api });
+    const result = verifiedSpeed({ ...first, get: api, expected: { login: me.login, body, urls } });
     if (!result) throw Error("Could not verify the complete speed decision.");
     return `${result.kind} by ${result.login} for #${positionals.join(", #")}. This is not clearance.`;
   } catch (error) {
-    throw Error(`Stopped. Check GitHub before retrying. Comments confirmed: ${posted.join(", ") || "none"}. ${error.message}`, { cause: error });
+    throw Error(`Stopped. Check GitHub before retrying. Comments confirmed: ${[...urls.keys()].map((n) => `#${n}`).join(", ") || "none"}. ${error.message}`, { cause: error });
   }
 }
 

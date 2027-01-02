@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pullUrl, REPO } from "../scripts/clearing.mjs";
-import { verifiedSpeed } from "../scripts/speed-mark.mjs";
+import { speedDescription, verifiedSpeed } from "../scripts/speed-mark.mjs";
 import { speedOk } from "../scripts/speed-ok.mjs";
 
+const created_at = "2027-01-01T00:00:01Z";
+const activity = (n) => `activity?per_page=1&ref=refs%2Fheads%2Fbranch-${n}`;
 const head = "a".repeat(40), second = "b".repeat(40), base = "c".repeat(40);
 const waive = [`1@${head}`, "--waive", "Only the tooltip changed."];
 const page = "## Who can merge\n\n| **One** (`one`) | Everything. |\n| **Two** (`two`) | Cities and parks |";
@@ -18,7 +20,8 @@ function github(login = "One") {
     "pulls?state=open&per_page=100&page=1": [],
   };
   for (const [number, sha] of [[1, head], [2, second]]) {
-    data[`pulls/${number}`] = { number, state: "open", head: { sha }, base: { ref: "main" } };
+    data[`pulls/${number}`] = { number, state: "open", head: { sha, repo: { full_name: REPO }, ref: `branch-${number}` }, base: { ref: "main" } };
+    data[activity(number)] = [{ ref: `refs/heads/branch-${number}`, after: sha, timestamp: "2027-01-01T00:00:00Z" }];
     data[`commits/${sha}/statuses?per_page=100`] = [];
   }
   function api(path, value) {
@@ -31,9 +34,9 @@ function github(login = "One") {
     }
     writes.push(key);
     const [, n] = /^issues\/(\d+)\/comments$/.exec(key) ?? [];
-    if (n) return data[`issues/comments/${n}`] = { id: Number(n), user, ...value, html_url: `${pullUrl(n)}#issuecomment-${n}` };
+    if (n) return data[`issues/comments/${n}`] = { id: Number(n), user, ...value, created_at, html_url: `${pullUrl(n)}#issuecomment-${n}` };
     assert.equal(value.context, "speed");
-    data[`commits/${key.split("/")[1]}/statuses?per_page=100`].unshift({ ...value, creator: user });
+    data[`commits/${key.split("/")[1]}/statuses?per_page=100`].unshift({ ...value, creator: user, created_at });
     return value;
   }
   return { data, writes, api, verify: () => verifiedSpeed({ number: 1, head, get: api }), statuses: data[`commits/${head}/statuses?per_page=100`] };
@@ -59,7 +62,7 @@ test("check binds the newest status to the core user, this PR, the unedited comm
     ({ statuses }) => { statuses[0].creator = { type: "Bot", login: "One" }; },
     ({ statuses, data }) => { statuses[0].creator = data["issues/comments/1"].user = { type: "User", login: "two" }; },
     ({ statuses }) => { statuses[0].target_url = `${pullUrl(2)}#issuecomment-1`; },
-    ({ statuses }) => { statuses.unshift({ context: "speed", state: "failure" }); },
+    ({ statuses }) => { statuses.unshift({ context: "Speed", state: "failure" }); },
     ({ data }) => { data["issues/comments/1"].body += " changed"; },
     ({ data }) => { data["pulls/1"].head.sha = second; },
     ({ data }) => { data["pulls/1"].base.ref = "other"; },
@@ -92,10 +95,46 @@ test("a joint test requires a main base, numbers, and matching marks on every pi
   assert.equal(verify().kind, "together");
   other.head.sha = base;
   assert.equal(verify(), null);
-  Object.assign(other, { state: "closed", merged: true, head: { sha: second } });
+  other.head.sha = second;
+  Object.assign(other, { state: "closed", merged: true });
   assert.equal(verify().kind, "together");
+  data[activity(2)][0].after = "0".repeat(40);
+  assert.equal(verify(), null);
+  data[activity(2)][0].after = second;
   data[`commits/${second}/statuses?per_page=100`].pop();
   assert.equal(verify(), null);
+});
+
+test("returning to the same head, ambiguous push order or missing activity never revives a mark", () => {
+  const { api, data, verify } = github();
+  speedOk(waive, api);
+  const [push] = data[activity(1)];
+  for (const timestamp of [created_at, "2027-01-01T00:00:02Z", undefined]) {
+    data[activity(1)] = [{ ...push, timestamp }];
+    assert.equal(verify(), null);
+  }
+  data[activity(1)] = [];
+  assert.equal(verify(), null);
+});
+
+test("a concurrent valid replacement for either member isn't the joint decision just posted", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "race-")), file = join(dir, "note");
+  t.after(() => rmSync(dir, { recursive: true }));
+  writeFileSync(file, "Paris 1.3 s");
+  for (const n of [1, 2]) {
+    const { api, data, verify } = github();
+    assert.throws(() => speedOk(["--together", `1@${head}`, `2@${second}`, "--on", base, "--note", file], (path, value) => {
+      const answer = api(path, value);
+      if (value && path.endsWith(`statuses/${second}`)) {
+        const [mark] = data[`commits/${n === 1 ? head : second}/statuses?per_page=100`];
+        const url = `${pullUrl(n)}#issuecomment-3`, body = n === 1 ? `Speed test waived for #1@${head}.\n\nReason: Another decision` : data["issues/comments/2"].body;
+        data["issues/comments/3"] = { ...data[`issues/comments/${n}`], html_url: url, body };
+        Object.assign(mark, { target_url: url, description: speedDescription(n, body) });
+      }
+      return answer;
+    }), /Could not verify/);
+    assert.equal(verify().kind, n === 1 ? "waived" : "together");
+  }
 });
 
 test("a push during posting never marks the new version or reports success", () => {

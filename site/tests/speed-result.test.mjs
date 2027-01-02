@@ -133,7 +133,9 @@ test("the mini skips a verified waiver for this turn only and still times an unv
   const url = "https://github.com/william-wei-zhu/opencities/pull/1#issuecomment-123";
   const user = { type: "User", login: "andyszy" }, body = `Speed test waived for #1@${sha}.\n\nReason: Only text changed.`;
   const page = "## Who can merge\n\n| **Andy** (`andyszy`) | Everything |";
-  const status = { context: "speed", state: "success", creator: user, target_url: url, description: speedDescription(1, body) };
+  const created_at = "2027-01-01T00:00:01Z";
+  pulls[0].head.ref = "one";
+  const status = { context: "speed", state: "success", creator: user, target_url: url, description: speedDescription(1, body), created_at };
   const answers = {
     "actions/artifacts?name=daily-round&per_page=100&page=1": { artifacts: [] },
     "actions/artifacts?name=speed-test&per_page=100&page=1": { artifacts: [art(1, sha), art(2, base)] },
@@ -141,7 +143,8 @@ test("the mini skips a verified waiver for this turn only and still times an unv
     "pulls/1": current(pulls[0]), "pulls/2": current(pulls[1]),
     [`commits/${sha}/statuses?per_page=100`]: [status],
     [`commits/${base}/statuses?per_page=100`]: [],
-    "issues/comments/123": { html_url: url, user, body },
+    "issues/comments/123": { html_url: url, user, body, created_at },
+    "activity?per_page=1&ref=refs%2Fheads%2Fone": [{ ref: "refs/heads/one", after: sha, timestamp: "2027-01-01T00:00:00Z" }],
     "contents/docs/reviewing.md?ref=main": { content: Buffer.from(page).toString("base64") },
   };
   const api = (path) => {
